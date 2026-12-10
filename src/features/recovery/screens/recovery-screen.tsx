@@ -1,5 +1,7 @@
 import { PlaceholderScreen } from '@/components/placeholder-screen';
+import { useTranslation } from 'react-i18next';
 
 export default function RecoveryScreen() {
-  return <PlaceholderScreen title="Recuperación" />;
+	const { t } = useTranslation();
+	return <PlaceholderScreen title={t('screens.recovery')} />;
 }

@@ -11,21 +11,23 @@ import { Pressable, StyleSheet, useColorScheme, View } from 'react-native';
 
 import { Colors, MaxContentWidth, Spacing } from '@/constants/theme';
 
+import { useTranslation } from 'react-i18next';
 import { ThemedText } from './themed-text';
 import { ThemedView } from './themed-view';
 
 export default function AppTabs() {
+	const { t } = useTranslation();
 	return (
 		<Tabs>
 			<TabSlot style={{ height: '100%' }} />
 			<TabList asChild>
 				<CustomTabList>
 					<TabTrigger
-						name="home"
+						name="index"
 						href="/"
 						asChild
 					>
-						<TabButton>Inicio</TabButton>
+						<TabButton>{t('tabs.home')}</TabButton>
 					</TabTrigger>
 
 					<TabTrigger
@@ -33,7 +35,7 @@ export default function AppTabs() {
 						href="/train"
 						asChild
 					>
-						<TabButton>Entrenar</TabButton>
+						<TabButton>{t('tabs.train')}</TabButton>
 					</TabTrigger>
 
 					<TabTrigger
@@ -41,7 +43,7 @@ export default function AppTabs() {
 						href="/planning"
 						asChild
 					>
-						<TabButton>Planificar</TabButton>
+						<TabButton>{t('tabs.planning')}</TabButton>
 					</TabTrigger>
 
 					<TabTrigger
@@ -49,7 +51,7 @@ export default function AppTabs() {
 						href="/recovery"
 						asChild
 					>
-						<TabButton>Recuperación</TabButton>
+						<TabButton>{t('tabs.recovery')}</TabButton>
 					</TabTrigger>
 
 					<TabTrigger
@@ -57,7 +59,7 @@ export default function AppTabs() {
 						href="/progress"
 						asChild
 					>
-						<TabButton>Progreso</TabButton>
+						<TabButton>{t('tabs.progress')}</TabButton>
 					</TabTrigger>
 				</CustomTabList>
 			</TabList>
@@ -80,7 +82,7 @@ export function TabButton({ children, isFocused, ...props }: TabButtonProps) {
 			>
 				<ThemedText
 					type="small"
-					themeColor={isFocused ? 'text' : 'textSecondary'}
+					themeColor={isFocused ? 'accent' : 'textSecondary'}
 				>
 					{children}
 				</ThemedText>

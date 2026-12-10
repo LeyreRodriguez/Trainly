@@ -2,19 +2,25 @@ import { NativeTabs } from 'expo-router/native-tabs';
 import { useColorScheme } from 'react-native';
 
 import { Colors } from '@/constants/theme';
+import { useTranslation } from 'react-i18next';
 
 export default function AppTabs() {
 	const scheme = useColorScheme();
+	const { t } = useTranslation();
 	const colors = Colors[scheme === 'dark' ? 'dark' : 'light'];
 
 	return (
 		<NativeTabs
 			backgroundColor={colors.background}
 			indicatorColor={colors.backgroundElement}
-			labelStyle={{ selected: { color: colors.text } }}
+			labelStyle={{
+				default: { color: colors.textSecondary },
+				selected: { color: colors.accent },
+			}}
+			iconColor={{ default: colors.textSecondary, selected: colors.accent }}
 		>
-			<NativeTabs.Trigger name="home">
-				<NativeTabs.Trigger.Label>Inicio</NativeTabs.Trigger.Label>
+			<NativeTabs.Trigger name="index">
+				<NativeTabs.Trigger.Label>{t('tabs.home')}</NativeTabs.Trigger.Label>
 				<NativeTabs.Trigger.Icon
 					sf={{ default: 'house', selected: 'house.fill' }}
 					md="home"
@@ -22,7 +28,7 @@ export default function AppTabs() {
 			</NativeTabs.Trigger>
 
 			<NativeTabs.Trigger name="train">
-				<NativeTabs.Trigger.Label>Entrenar</NativeTabs.Trigger.Label>
+				<NativeTabs.Trigger.Label>{t('tabs.train')}</NativeTabs.Trigger.Label>
 				<NativeTabs.Trigger.Icon
 					sf={{ default: 'dumbbell', selected: 'dumbbell.fill' }}
 					md="fitness_center"
@@ -30,14 +36,18 @@ export default function AppTabs() {
 			</NativeTabs.Trigger>
 
 			<NativeTabs.Trigger name="planning">
-				<NativeTabs.Trigger.Label>Planificar</NativeTabs.Trigger.Label>
+				<NativeTabs.Trigger.Label>
+					{t('tabs.planning')}
+				</NativeTabs.Trigger.Label>
 				<NativeTabs.Trigger.Icon
 					sf={{ default: 'calendar', selected: 'calendar' }}
 					md="calendar_month"
 				/>
 			</NativeTabs.Trigger>
 			<NativeTabs.Trigger name="recovery">
-				<NativeTabs.Trigger.Label>Recuperación</NativeTabs.Trigger.Label>
+				<NativeTabs.Trigger.Label>
+					{t('tabs.recovery')}
+				</NativeTabs.Trigger.Label>
 				<NativeTabs.Trigger.Icon
 					sf={{
 						default: 'battery.100percent.bolt',
@@ -47,7 +57,9 @@ export default function AppTabs() {
 				/>
 			</NativeTabs.Trigger>
 			<NativeTabs.Trigger name="progress">
-				<NativeTabs.Trigger.Label>Progreso</NativeTabs.Trigger.Label>
+				<NativeTabs.Trigger.Label>
+					{t('tabs.progress')}
+				</NativeTabs.Trigger.Label>
 				<NativeTabs.Trigger.Icon
 					sf={{
 						default: 'chart.line.uptrend.xyaxis',

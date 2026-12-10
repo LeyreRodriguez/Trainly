@@ -7,6 +7,8 @@ import '@/global.css';
 
 import { Platform } from 'react-native';
 
+// The app is forced to dark mode via `userInterfaceStyle` in app.json.
+// The light palette is kept so both palettes share the same keys.
 export const Colors = {
   light: {
     text: '#000000',
@@ -14,13 +16,17 @@ export const Colors = {
     backgroundElement: '#F0F0F3',
     backgroundSelected: '#E0E1E6',
     textSecondary: '#60646C',
+    accent: '#4C7A00',
+    textOnAccent: '#FFFFFF',
   },
   dark: {
-    text: '#ffffff',
-    background: '#000000',
-    backgroundElement: '#212225',
-    backgroundSelected: '#2E3135',
-    textSecondary: '#B0B4BA',
+    text: '#F2F5F0',
+    background: '#0B0D0C',
+    backgroundElement: '#161A17',
+    backgroundSelected: '#222823',
+    textSecondary: '#9BA39C',
+    accent: '#C6FF3D',
+    textOnAccent: '#0B0D0C',
   },
 } as const;
 
