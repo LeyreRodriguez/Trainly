@@ -6,7 +6,7 @@ export const es = {
     recovery: 'Recuperación',
     progress: 'Progreso',
   },
-    screens: {
+  screens: {
     home: 'Inicio',
     train: 'Entrenar',
     planning: 'Planificación',

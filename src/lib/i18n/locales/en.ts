@@ -8,7 +8,7 @@ export const en: Translations = {
     recovery: 'Recovery',
     progress: 'Progress',
   },
-    screens: {
+  screens: {
     home: 'Home',
     train: 'Train',
     planning: 'Planning',
