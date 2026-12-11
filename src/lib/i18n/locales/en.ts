@@ -27,4 +27,12 @@ export const en: Translations = {
     dumbbellCurl: 'Dumbbell curl',
     tricepsPushdown: 'Triceps pushdown',
   },
+  planning: {
+    newRoutine: 'New routine',
+    empty: "You don't have any routines yet",
+    emptyHint: 'Create your first routine to start training.',
+    loadError: 'Failed to load routines.',
+    exerciseCount_one: '{{count}} exercise',
+    exerciseCount_other: '{{count}} exercises',
+  },
 };

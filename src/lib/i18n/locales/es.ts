@@ -25,6 +25,14 @@ export const es = {
     dumbbellCurl: 'Curl con mancuernas',
     tricepsPushdown: 'Extensión de tríceps en polea',
   },
+  planning: {
+    newRoutine: 'Nueva rutina',
+    empty: 'Todavía no tienes rutinas',
+    emptyHint: 'Crea tu primera rutina para empezar a entrenar.',
+    loadError: 'No se han podido cargar las rutinas.',
+    exerciseCount_one: '{{count}} ejercicio',
+    exerciseCount_other: '{{count}} ejercicios',
+  },
 };
 
 export type Translations = typeof es;
