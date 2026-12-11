@@ -47,7 +47,11 @@ export function startSessionFromRoutine(
   };
 }
 
-function createPendingSets(warmupSets: number, workingSets: number, createId: () => Id): WorkoutSet[] {
+function createPendingSets(
+  warmupSets: number,
+  workingSets: number,
+  createId: () => Id,
+): WorkoutSet[] {
   const kinds: SetKind[] = [
     ...Array<SetKind>(warmupSets).fill('warmup'),
     ...Array<SetKind>(workingSets).fill('working'),
@@ -64,8 +68,7 @@ export type SetInput = {
 export type SetValidationError = 'invalidWeight' | 'invalidReps' | 'invalidRpe';
 
 export type CompleteSetResult =
-  | { ok: true; set: WorkoutSet }
-  | { ok: false; error: SetValidationError };
+  { ok: true; set: WorkoutSet } | { ok: false; error: SetValidationError };
 
 export function completeSet(
   set: WorkoutSet,

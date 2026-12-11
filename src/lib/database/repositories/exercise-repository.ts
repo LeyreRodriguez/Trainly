@@ -33,3 +33,18 @@ export async function listActiveExercises(db: SQLiteDatabase): Promise<Exercise[
   );
   return rows.map(toExercise);
 }
+
+export async function getExercisesByIds(
+  db: SQLiteDatabase,
+  ids: readonly string[],
+): Promise<Map<string, Exercise>> {
+  if (ids.length === 0) {
+    return new Map();
+  }
+  const placeholders = ids.map(() => '?').join(', ');
+  const rows = await db.getAllAsync<ExerciseRow>(
+    `SELECT * FROM exercises WHERE id IN (${placeholders})`,
+    ...ids,
+  );
+  return new Map(rows.map((row) => [row.id, toExercise(row)]));
+}

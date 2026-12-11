@@ -15,7 +15,7 @@ export const en: Translations = {
     recovery: 'Recovery',
     progress: 'Progress',
   },
-   exercises: {
+  exercises: {
     backSquat: 'Back squat',
     benchPress: 'Bench press',
     deadlift: 'Deadlift',

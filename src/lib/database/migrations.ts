@@ -91,7 +91,6 @@ INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group) VALUES
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
 const migrations: readonly string[] = [initialSchema, exerciseCatalogSeed];
 
-
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
 

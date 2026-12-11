@@ -46,7 +46,13 @@ describe('startSessionFromRoutine', () => {
     expect(session.status).toBe('inProgress');
     expect(session.routineName).toBe('Pierna A');
     const sets = session.exercises[0].sets;
-    expect(sets.map((set) => set.kind)).toEqual(['warmup', 'warmup', 'working', 'working', 'working']);
+    expect(sets.map((set) => set.kind)).toEqual([
+      'warmup',
+      'warmup',
+      'working',
+      'working',
+      'working',
+    ]);
     expect(sets.every((set) => set.status === 'pending')).toBe(true);
   });
 
@@ -63,7 +69,15 @@ describe('completeSet', () => {
 
     expect(result).toEqual({
       ok: true,
-      set: { ...pendingSet, status: 'completed', weightKg: 60, reps: 8, rpe: 8, completedAt: now, restSeconds: null },
+      set: {
+        ...pendingSet,
+        status: 'completed',
+        weightKg: 60,
+        reps: 8,
+        rpe: 8,
+        completedAt: now,
+        restSeconds: null,
+      },
     });
   });
 

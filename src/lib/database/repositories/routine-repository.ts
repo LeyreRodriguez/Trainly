@@ -57,7 +57,10 @@ export async function listActiveRoutines(db: SQLiteDatabase): Promise<Routine[]>
      ORDER BY routine_exercises.position`,
   );
   return routineRows.map((row) =>
-    toRoutine(row, exerciseRows.filter((exerciseRow) => exerciseRow.routine_id === row.id)),
+    toRoutine(
+      row,
+      exerciseRows.filter((exerciseRow) => exerciseRow.routine_id === row.id),
+    ),
   );
 }
 
