@@ -37,7 +37,6 @@ CREATE TABLE workout_sessions (
   started_at TEXT NOT NULL,
   finished_at TEXT,
   discarded_at TEXT,
-  discarded_at TEXT,
   CHECK ((status = 'completed') = (finished_at IS NOT NULL)),
   CHECK ((status = 'discarded') = (discarded_at IS NOT NULL))
 );
@@ -64,7 +63,6 @@ CREATE TABLE workout_sets (
   reps INTEGER,
   rpe REAL,
   completed_at TEXT,
-  rest_seconds INTEGER,
   rest_seconds INTEGER,
   CHECK (status = 'pending' OR (weight_kg >= 0 AND reps > 0 AND completed_at IS NOT NULL)),
   CHECK (rpe IS NULL OR rpe BETWEEN 6 AND 10)
