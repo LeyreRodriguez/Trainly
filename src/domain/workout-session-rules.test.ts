@@ -1,0 +1,87 @@
+import type { Exercise } from './exercise';
+import type { Routine } from './routine';
+import type { WorkoutSet } from './workout-session';
+import { completeSet, finishSession, startSessionFromRoutine } from './workout-session-rules';
+
+const now = '2026-12-11T18:00:00.000Z';
+
+function createSequentialIds(): () => string {
+  let counter = 0;
+  return () => `id-${++counter}`;
+}
+
+const squat: Exercise = {
+  id: 'squat',
+  name: { kind: 'catalog', translationKey: 'exercises.squat' },
+  primaryMuscleGroup: 'quads',
+  archivedAt: null,
+};
+
+const legDay: Routine = {
+  id: 'routine-1',
+  name: 'Pierna A',
+  createdAt: now,
+  updatedAt: now,
+  archivedAt: null,
+  exercises: [
+    {
+      id: 'routine-exercise-1',
+      exerciseId: 'squat',
+      position: 0,
+      warmupSets: 2,
+      workingSets: 3,
+      targetRepsMin: 6,
+      targetRepsMax: 8,
+      targetRestSeconds: 150,
+    },
+  ],
+};
+
+const dependencies = { createId: createSequentialIds(), now: () => now };
+
+describe('startSessionFromRoutine', () => {
+  it('creates warm-up sets first, then working sets, all pending', () => {
+    const session = startSessionFromRoutine(legDay, new Map([[squat.id, squat]]), dependencies);
+
+    expect(session.status).toBe('inProgress');
+    expect(session.routineName).toBe('Pierna A');
+    const sets = session.exercises[0].sets;
+    expect(sets.map((set) => set.kind)).toEqual(['warmup', 'warmup', 'working', 'working', 'working']);
+    expect(sets.every((set) => set.status === 'pending')).toBe(true);
+  });
+
+  it('throws when an exercise of the routine does not exist', () => {
+    expect(() => startSessionFromRoutine(legDay, new Map(), dependencies)).toThrow();
+  });
+});
+
+describe('completeSet', () => {
+  const pendingSet: WorkoutSet = { id: 'set-1', position: 0, kind: 'working', status: 'pending' };
+
+  it('completes a valid set', () => {
+    const result = completeSet(pendingSet, { weightKg: 60, reps: 8, rpe: 8 }, now);
+
+    expect(result).toEqual({
+      ok: true,
+      set: { ...pendingSet, status: 'completed', weightKg: 60, reps: 8, rpe: 8, completedAt: now, restSeconds: null },
+    });
+  });
+
+  it.each([
+    [{ weightKg: -5, reps: 8, rpe: null }, 'invalidWeight'],
+    [{ weightKg: 60, reps: 0, rpe: null }, 'invalidReps'],
+    [{ weightKg: 60, reps: 8, rpe: 5 }, 'invalidRpe'],
+  ])('rejects %o with %s', (input, error) => {
+    expect(completeSet(pendingSet, input, now)).toEqual({ ok: false, error });
+  });
+});
+
+describe('finishSession', () => {
+  it('cannot finish a session twice', () => {
+    const session = startSessionFromRoutine(legDay, new Map([[squat.id, squat]]), dependencies);
+    const finished = finishSession(session, now);
+
+    expect(finished.status).toBe('completed');
+    expect(() => finishSession(finished, now)).toThrow();
+  });
+});
