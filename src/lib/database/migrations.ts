@@ -64,7 +64,7 @@ CREATE TABLE workout_sets (
   rpe REAL,
   completed_at TEXT,
   rest_seconds INTEGER,
-  CHECK (status = 'pending' OR (weight_kg >= 0 AND reps > 0 AND completed_at IS NOT NULL)),
+  CHECK (status = 'pending' OR (weight_kg IS NOT NULL AND weight_kg >= 0 AND reps IS NOT NULL AND reps > 0 AND completed_at IS NOT NULL)),
   CHECK (rpe IS NULL OR rpe BETWEEN 6 AND 10)
 );
 
@@ -74,8 +74,23 @@ CREATE INDEX idx_workout_sets_session_exercise ON workout_sets (session_exercise
 CREATE INDEX idx_workout_sessions_status ON workout_sessions (status, started_at);
 `;
 
+const exerciseCatalogSeed = `
+INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group) VALUES
+  ('catalog-back-squat', 'catalog', 'exercises.backSquat', 'quads'),
+  ('catalog-bench-press', 'catalog', 'exercises.benchPress', 'chest'),
+  ('catalog-deadlift', 'catalog', 'exercises.deadlift', 'hamstrings'),
+  ('catalog-overhead-press', 'catalog', 'exercises.overheadPress', 'shoulders'),
+  ('catalog-barbell-row', 'catalog', 'exercises.barbellRow', 'back'),
+  ('catalog-pull-up', 'catalog', 'exercises.pullUp', 'back'),
+  ('catalog-romanian-deadlift', 'catalog', 'exercises.romanianDeadlift', 'hamstrings'),
+  ('catalog-hip-thrust', 'catalog', 'exercises.hipThrust', 'glutes'),
+  ('catalog-dumbbell-curl', 'catalog', 'exercises.dumbbellCurl', 'biceps'),
+  ('catalog-triceps-pushdown', 'catalog', 'exercises.tricepsPushdown', 'triceps');
+`;
+
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
-const migrations: readonly string[] = [initialSchema];
+const migrations: readonly string[] = [initialSchema, exerciseCatalogSeed];
+
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
