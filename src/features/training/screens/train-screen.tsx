@@ -8,13 +8,14 @@ import { Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ActiveWorkout } from '../components/active-workout';
+import { RestTimer } from '../components/rest-timer';
 import { RoutinePicker } from '../components/routine-picker';
 import { useWorkoutSession } from '../hooks/use-workout-session';
 
 export default function TrainScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { state, start, logSet, finish, reload } = useWorkoutSession();
+  const { state, rest, start, logSet, adjustRest, skipRest, finish, reload } = useWorkoutSession();
 
   function renderContent() {
     switch (state.status) {
@@ -40,7 +41,21 @@ export default function TrainScreen() {
         );
       case 'active':
         return (
-          <ActiveWorkout session={state.session} onLogSet={logSet} onFinish={() => void finish()} />
+          <>
+            {rest && (
+              <RestTimer
+                key={rest.setId}
+                rest={rest}
+                onAdjust={adjustRest}
+                onSkip={() => void skipRest()}
+              />
+            )}
+            <ActiveWorkout
+              session={state.session}
+              onLogSet={logSet}
+              onFinish={() => void finish()}
+            />
+          </>
         );
     }
   }

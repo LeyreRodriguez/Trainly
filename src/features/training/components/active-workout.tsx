@@ -1,5 +1,5 @@
 import { useTranslation } from 'react-i18next';
-import { Pressable, ScrollView, StyleSheet } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
@@ -37,6 +37,22 @@ export function ActiveWorkout({ session, onLogSet, onFinish }: ActiveWorkoutProp
   const { t } = useTranslation();
   const theme = useTheme();
 
+  function confirmFinish() {
+    const pendingSets = session.exercises
+      .flatMap((exercise) => exercise.sets)
+      .filter((set) => set.kind === 'working' && set.status === 'pending').length;
+    Alert.alert(
+      t('train.finishConfirmTitle'),
+      pendingSets > 0
+        ? t('train.finishConfirmPending', { count: pendingSets })
+        : t('train.finishConfirmNone'),
+      [
+        { text: t('train.keepTraining'), style: 'cancel' },
+        { text: t('train.confirmFinish'), style: 'destructive', onPress: onFinish },
+      ],
+    );
+  }
+
   return (
     <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
       <ThemedText type="subtitle">{session.routineName}</ThemedText>
@@ -72,7 +88,7 @@ export function ActiveWorkout({ session, onLogSet, onFinish }: ActiveWorkoutProp
 
       <Pressable
         accessibilityRole="button"
-        onPress={onFinish}
+        onPress={confirmFinish}
         style={[styles.finishButton, { backgroundColor: theme.accent }]}>
         <ThemedText type="smallBold" themeColor="textOnAccent">
           {t('train.finish')}

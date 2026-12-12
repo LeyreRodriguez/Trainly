@@ -27,14 +27,10 @@ import { useTheme } from '@/hooks/use-theme';
 import { saveRoutine } from '@/lib/database/repositories/routine-repository';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
+import { formatDuration } from '@/lib/format/duration';
 import { useExerciseCatalog } from '../hooks/use-exercise-catalog';
 
 type EditorError = RoutineValidationError | 'saveFailed';
-
-function formatRest(seconds: number): string {
-  const minutes = Math.floor(seconds / 60);
-  return `${minutes}:${String(seconds % 60).padStart(2, '0')}`;
-}
 
 export default function NewRoutineScreen() {
   const { t } = useTranslation();
@@ -190,7 +186,7 @@ export default function NewRoutineScreen() {
                     min={0}
                     max={600}
                     step={15}
-                    formatValue={formatRest}
+                    formatValue={formatDuration}
                     onChange={(targetRestSeconds) =>
                       updateExercise(draft.exerciseId, { targetRestSeconds })
                     }

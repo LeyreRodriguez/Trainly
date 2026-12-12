@@ -67,6 +67,12 @@ export const en: Translations = {
     loadError: 'Failed to load the training session.',
     retry: 'Retry',
     setsDone: '{{done}}/{{total}} sets',
+    finishConfirmTitle: 'Finish workout?',
+    finishConfirmPending_one: '{{count}} set is still pending.',
+    finishConfirmPending_other: '{{count}} sets are still pending.',
+    finishConfirmNone: 'It will be saved to your history.',
+    keepTraining: 'Keep training',
+    confirmFinish: 'Finish',
   },
   set: {
     warmupShort: 'W',
@@ -81,5 +87,12 @@ export const en: Translations = {
       invalidRpe: 'RPE must be between 6 and 10.',
       saveFailed: 'Failed to save the set. Please try again.',
     },
+  },
+    rest: {
+    title: 'Rest',
+    ready: 'Time for the next set!',
+    skip: 'Skip',
+    subtractLabel: 'Subtract 15 seconds',
+    addLabel: 'Add 15 seconds',
   },
 };

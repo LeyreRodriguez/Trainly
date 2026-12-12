@@ -4,6 +4,7 @@ import type { WorkoutSet } from './workout-session';
 import {
   completeSet,
   finishSession,
+  recordRest,
   replaceSet,
   startSessionFromRoutine,
 } from './workout-session-rules';
@@ -120,5 +121,20 @@ describe('replaceSet', () => {
     expect(updated.exercises[0].sets[2]).toEqual(result.set);
     expect(updated.exercises[0].sets[1]).toBe(exercise.sets[1]);
     expect(session.exercises[0].sets[2].status).toBe('pending');
+  });
+});
+describe('recordRest', () => {
+  it('stores the rounded rest time on a completed set', () => {
+    const pendingSet: WorkoutSet = { id: 'set-1', position: 0, kind: 'working', status: 'pending' };
+    const result = completeSet(pendingSet, { weightKg: 60, reps: 8, rpe: null }, now);
+    if (!result.ok) {
+      throw new Error('Expected a valid set');
+    }
+    expect(recordRest(result.set, 92.6)).toMatchObject({ restSeconds: 93 });
+  });
+
+  it('throws for a pending set', () => {
+    const pendingSet: WorkoutSet = { id: 'set-1', position: 0, kind: 'working', status: 'pending' };
+    expect(() => recordRest(pendingSet, 90)).toThrow();
   });
 });

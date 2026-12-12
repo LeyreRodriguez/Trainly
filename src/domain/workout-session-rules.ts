@@ -125,3 +125,9 @@ export function replaceSet(
     ),
   };
 }
+export function recordRest(set: WorkoutSet, restSeconds: number): WorkoutSet {
+  if (set.status !== 'completed') {
+    throw new Error('Rest can only be recorded on a completed set');
+  }
+  return { ...set, restSeconds: Math.max(0, Math.round(restSeconds)) };
+}

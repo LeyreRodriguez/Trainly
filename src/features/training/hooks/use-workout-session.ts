@@ -8,6 +8,7 @@ import type { WorkoutSession, WorkoutSet } from '@/domain/workout-session';
 import {
   completeSet,
   finishSession,
+  recordRest,
   replaceSet,
   type SetInput,
   type SetValidationError,
@@ -29,10 +30,21 @@ export type WorkoutState =
 
 export type LogSetError = SetValidationError | 'saveFailed';
 
+export type RestTimerState = {
+  sessionExerciseId: string;
+  setId: string;
+  startedAt: number;
+  targetSeconds: number;
+};
+
 export function useWorkoutSession() {
   const db = useSQLiteContext();
   const [state, setState] = useState<WorkoutState>({ status: 'loading' });
+  const [rest, setRest] = useState<RestTimerState | null>(null);
   const isBusyRef = useRef(false);
+
+  // ---------- Loading ----------
+
   const load = useCallback(async () => {
     try {
       const session = await getInProgressSession(db);
@@ -52,6 +64,8 @@ export function useWorkoutSession() {
       void load();
     }, [load]),
   );
+
+  // ---------- Start ----------
 
   async function start(routine: Routine): Promise<void> {
     if (isBusyRef.current) {
@@ -74,6 +88,48 @@ export function useWorkoutSession() {
     }
   }
 
+  // ---------- Rest timer ----------
+
+  /** Stops the current rest and saves the real rest time on the set that started it. */
+  async function endRest(): Promise<void> {
+    const currentRest = rest;
+    setRest(null);
+    if (!currentRest || state.status !== 'active') {
+      return;
+    }
+    const exercise = state.session.exercises.find(
+      (candidate) => candidate.id === currentRest.sessionExerciseId,
+    );
+    const restedSet = exercise?.sets.find((candidate) => candidate.id === currentRest.setId);
+    if (!restedSet || restedSet.status !== 'completed') {
+      return;
+    }
+    const updatedSet = recordRest(restedSet, (Date.now() - currentRest.startedAt) / 1000);
+    try {
+      await saveSet(db, currentRest.sessionExerciseId, updatedSet);
+      setState((current) =>
+        current.status === 'active'
+          ? {
+              status: 'active',
+              session: replaceSet(current.session, currentRest.sessionExerciseId, updatedSet),
+            }
+          : current,
+      );
+    } catch (error: unknown) {
+      console.error('Failed to save rest time', error);
+    }
+  }
+
+  function adjustRest(deltaSeconds: number): void {
+    setRest((current) =>
+      current
+        ? { ...current, targetSeconds: Math.max(0, current.targetSeconds + deltaSeconds) }
+        : current,
+    );
+  }
+
+  // ---------- Sets ----------
+
   async function logSet(
     sessionExerciseId: string,
     set: WorkoutSet,
@@ -83,6 +139,13 @@ export function useWorkoutSession() {
     if (!result.ok) {
       return result.error;
     }
+
+    // A new set ends the previous rest (editing an already completed set doesn't).
+    const isNewCompletion = set.status === 'pending';
+    if (isNewCompletion) {
+      await endRest();
+    }
+
     try {
       await saveSet(db, sessionExerciseId, result.set);
     } catch (error: unknown) {
@@ -94,15 +157,32 @@ export function useWorkoutSession() {
         ? { status: 'active', session: replaceSet(current.session, sessionExerciseId, result.set) }
         : current,
     );
+
+    // After a new working set, start the rest timer with the planned rest.
+    if (isNewCompletion && result.set.kind === 'working' && state.status === 'active') {
+      const exercise = state.session.exercises.find(
+        (candidate) => candidate.id === sessionExerciseId,
+      );
+      if (exercise) {
+        setRest({
+          sessionExerciseId,
+          setId: result.set.id,
+          startedAt: Date.now(),
+          targetSeconds: exercise.targetRestSeconds,
+        });
+      }
+    }
     return null;
   }
+
+  // ---------- Finish ----------
 
   async function finish(): Promise<void> {
     if (state.status !== 'active' || isBusyRef.current) {
       return;
     }
     isBusyRef.current = true;
-
+    setRest(null);
     try {
       await saveSession(db, finishSession(state.session, nowIso()));
       await load();
@@ -114,5 +194,5 @@ export function useWorkoutSession() {
     }
   }
 
-  return { state, start, logSet, finish, reload: load };
+  return { state, rest, start, logSet, adjustRest, skipRest: endRest, finish, reload: load };
 }

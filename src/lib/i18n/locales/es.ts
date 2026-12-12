@@ -65,6 +65,12 @@ export const es = {
     loadError: 'No se ha podido cargar el entrenamiento.',
     retry: 'Reintentar',
     setsDone: '{{done}}/{{total}} series',
+    finishConfirmTitle: '¿Terminar el entrenamiento?',
+    finishConfirmPending_one: 'Te queda {{count}} serie sin completar.',
+    finishConfirmPending_other: 'Te quedan {{count}} series sin completar.',
+    finishConfirmNone: 'Se guardará en tu historial.',
+    keepTraining: 'Seguir entrenando',
+    confirmFinish: 'Terminar',
   },
   set: {
     warmupShort: 'C',
@@ -79,6 +85,13 @@ export const es = {
       invalidRpe: 'El RPE debe estar entre 6 y 10.',
       saveFailed: 'No se ha podido guardar la serie. Inténtalo de nuevo.',
     },
+  },
+  rest: {
+    title: 'Descanso',
+    ready: '¡A por la siguiente serie!',
+    skip: 'Saltar',
+    subtractLabel: 'Quitar 15 segundos',
+    addLabel: 'Añadir 15 segundos',
   },
 };
 
