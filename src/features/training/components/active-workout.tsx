@@ -1,6 +1,15 @@
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, ScrollView, type StyleProp, StyleSheet, View, type ViewStyle } from 'react-native';
+import {
+  Alert,
+  LayoutAnimation,
+  Pressable,
+  ScrollView,
+  type StyleProp,
+  StyleSheet,
+  View,
+  type ViewStyle,
+} from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -42,6 +51,18 @@ function findPreviousCompletedSet(sets: WorkoutSet[], index: number): CompletedW
 
 export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: ActiveWorkoutProps) {
   const { t } = useTranslation();
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
+
+  function toggleCollapsed(sessionExerciseId: string) {
+    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
+    setCollapsedIds((current) => {
+      const next = new Set(current);
+      if (!next.delete(sessionExerciseId)) {
+        next.add(sessionExerciseId);
+      }
+      return next;
+    });
+  }
 
   function confirmFinish() {
     const pendingSets = session.exercises
@@ -67,14 +88,22 @@ export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: Active
         {session.exercises.map((exercise) => {
           const workingSets = exercise.sets.filter((set) => set.kind === 'working');
           const done = workingSets.filter((set) => set.status === 'completed').length;
+          const exerciseName = formatExerciseName(exercise.exerciseName, t);
+          const isCollapsed = collapsedIds.has(exercise.id);
 
           return (
             <Card key={exercise.id} style={styles.card}>
-              <View style={styles.exerciseHeader}>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={exerciseName}
+                accessibilityHint={t(isCollapsed ? 'train.expandHint' : 'train.collapseHint')}
+                accessibilityState={{ expanded: !isCollapsed }}
+                onPress={() => toggleCollapsed(exercise.id)}
+                style={styles.exerciseHeader}>
                 <ExerciseThumbnail size={56} />
                 <View style={styles.exerciseTexts}>
                   <ThemedText type="smallBold" numberOfLines={1}>
-                    {formatExerciseName(exercise.exerciseName, t)}
+                    {exerciseName}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
                     {t('train.target', {
@@ -89,32 +118,39 @@ export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: Active
                   themeColor={done === workingSets.length ? 'accent' : 'textSecondary'}>
                   {t('train.setsDone', { done, total: workingSets.length })}
                 </ThemedText>
-              </View>
+                <Icon
+                  name={isCollapsed ? Icons.chevronRight : Icons.chevronDown}
+                  color="textSecondary"
+                />
+              </Pressable>
 
-              <View style={styles.tableHeader} importantForAccessibility="no-hide-descendants">
-                <ColumnTitle style={setColumns.set}>{t('set.setColumn')}</ColumnTitle>
-                <ColumnTitle style={setColumns.value}>{t('set.weightUnit')}</ColumnTitle>
-                <ColumnTitle style={setColumns.value}>{t('set.reps')}</ColumnTitle>
-                <ColumnTitle style={setColumns.rpe}>RPE</ColumnTitle>
-                <View style={setColumns.check}>
-                  <Icon name={Icons.check} size={14} color="textSecondary" />
+              {/* Hidden instead of unmounted, so values typed but not logged yet are kept. */}
+              <View style={[styles.sets, isCollapsed && styles.hidden]}>
+                <View style={styles.tableHeader} importantForAccessibility="no-hide-descendants">
+                  <ColumnTitle style={setColumns.set}>{t('set.setColumn')}</ColumnTitle>
+                  <ColumnTitle style={setColumns.value}>{t('set.weightUnit')}</ColumnTitle>
+                  <ColumnTitle style={setColumns.value}>{t('set.reps')}</ColumnTitle>
+                  <ColumnTitle style={setColumns.rpe}>RPE</ColumnTitle>
+                  <View style={setColumns.check}>
+                    <Icon name={Icons.check} size={14} color="textSecondary" />
+                  </View>
                 </View>
-              </View>
 
-              {exercise.sets.map((set, index) => {
-                const workingNumber = exercise.sets
-                  .slice(0, index + 1)
-                  .filter((candidate) => candidate.kind === 'working').length;
-                return (
-                  <SetRow
-                    key={set.id}
-                    set={set}
-                    label={set.kind === 'warmup' ? t('set.warmupShort') : String(workingNumber)}
-                    previousSet={findPreviousCompletedSet(exercise.sets, index)}
-                    onLog={(input) => onLogSet(exercise.id, set, input)}
-                  />
-                );
-              })}
+                {exercise.sets.map((set, index) => {
+                  const workingNumber = exercise.sets
+                    .slice(0, index + 1)
+                    .filter((candidate) => candidate.kind === 'working').length;
+                  return (
+                    <SetRow
+                      key={set.id}
+                      set={set}
+                      label={set.kind === 'warmup' ? t('set.warmupShort') : String(workingNumber)}
+                      previousSet={findPreviousCompletedSet(exercise.sets, index)}
+                      onLog={(input) => onLogSet(exercise.id, set, input)}
+                    />
+                  );
+                })}
+              </View>
             </Card>
           );
         })}
@@ -148,12 +184,14 @@ const styles = StyleSheet.create({
   content: { gap: Spacing.three, paddingBottom: Spacing.four },
   card: { padding: 12, gap: Spacing.two },
   exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  sets: { gap: Spacing.two },
+  hidden: { display: 'none' },
   exerciseTexts: { flex: 1, gap: 2 },
   tableHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   columnTitle: { textAlign: 'center', textTransform: 'uppercase', fontSize: 12 },
   footer: {
-    gap: Spacing.two,
-    paddingTop: Spacing.two,
-    paddingBottom: BottomTabInset + Spacing.two,
+    gap: Spacing.one,
+    paddingTop: Spacing.one,
+    paddingBottom: BottomTabInset + Spacing.one,
   },
 });

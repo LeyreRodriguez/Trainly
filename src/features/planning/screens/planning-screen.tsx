@@ -5,11 +5,13 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { CoverImage } from '@/components/ui/cover-image';
+import { routineCoverImages } from '@/components/ui/cover-images';
 import { Icon, Icons } from '@/components/ui/icon';
-import { IconBadge } from '@/components/ui/icon-badge';
 import { ListRow } from '@/components/ui/list-row';
 import { HeaderIconButton, ScreenHeader } from '@/components/ui/screen-header';
 import { BottomTabInset, Spacing } from '@/constants/theme';
+import { useRoutineCovers } from '@/features/exercises/hooks/use-routine-covers';
 import { useTheme } from '@/hooks/use-theme';
 
 import { type RoutinesState, useRoutines } from '../hooks/use-routines';
@@ -39,6 +41,7 @@ export default function PlanningScreen() {
 }
 
 function RoutineListContent({ state }: { state: RoutinesState }) {
+  const coverFor = useRoutineCovers();
   const { t } = useTranslation();
   const theme = useTheme();
 
@@ -67,7 +70,7 @@ function RoutineListContent({ state }: { state: RoutinesState }) {
             <ListRow
               title={item.name}
               subtitle={t('planning.exerciseCount', { count: item.exercises.length })}
-              leading={<IconBadge name={Icons.dumbbell} />}
+              leading={<CoverImage source={routineCoverImages[coverFor(item)]} />}
             />
           )}
         />

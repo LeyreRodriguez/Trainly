@@ -4,12 +4,14 @@ import { FlatList, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
+import { CoverImage } from '@/components/ui/cover-image';
+import { routineCoverImages } from '@/components/ui/cover-images';
 import { Icon, Icons } from '@/components/ui/icon';
 import { ListRow } from '@/components/ui/list-row';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import type { Routine } from '@/domain/routine';
 
-import { ExerciseThumbnail } from '@/features/exercises/components/exercise-thumbnail';
+import { useRoutineCovers } from '@/features/exercises/hooks/use-routine-covers';
 
 type RoutinePickerProps = {
   routines: Routine[];
@@ -19,6 +21,7 @@ type RoutinePickerProps = {
 export function RoutinePicker({ routines, onStart }: RoutinePickerProps) {
   const { t } = useTranslation();
   const router = useRouter();
+  const coverFor = useRoutineCovers();
 
   const createButton = (
     <Button
@@ -52,7 +55,7 @@ export function RoutinePicker({ routines, onStart }: RoutinePickerProps) {
         <ListRow
           title={item.name}
           subtitle={t('planning.exerciseCount', { count: item.exercises.length })}
-          leading={<ExerciseThumbnail />}
+          leading={<CoverImage source={routineCoverImages[coverFor(item)]} />}
           accessibilityLabel={`${t('train.start')} ${item.name}`}
           onPress={() => onStart(item)}
         />
