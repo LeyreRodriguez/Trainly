@@ -107,3 +107,21 @@ export function finishSession(session: WorkoutSession, finishedAt: IsoDateTime):
   }
   return { ...session, status: 'completed', finishedAt };
 }
+
+export function replaceSet(
+  session: WorkoutSession,
+  sessionExerciseId: Id,
+  updatedSet: WorkoutSet,
+): WorkoutSession {
+  return {
+    ...session,
+    exercises: session.exercises.map((exercise) =>
+      exercise.id !== sessionExerciseId
+        ? exercise
+        : {
+            ...exercise,
+            sets: exercise.sets.map((set) => (set.id === updatedSet.id ? updatedSet : set)),
+          },
+    ),
+  };
+}

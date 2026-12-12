@@ -56,6 +56,30 @@ export const es = {
     decrease: 'Reducir {{label}}',
     increase: 'Aumentar {{label}}',
   },
+  train: {
+    start: 'Empezar',
+    noRoutines: 'No tienes rutinas todavía',
+    noRoutinesHint: 'Crea una rutina en Planificación para empezar a entrenar.',
+    createRoutine: 'Crear rutina',
+    finish: 'Terminar entrenamiento',
+    loadError: 'No se ha podido cargar el entrenamiento.',
+    retry: 'Reintentar',
+    setsDone: '{{done}}/{{total}} series',
+  },
+  set: {
+    warmupShort: 'C',
+    weightUnit: 'kg',
+    reps: 'reps',
+    weightLabel: 'Peso de la serie {{label}}',
+    repsLabel: 'Repeticiones de la serie {{label}}',
+    complete: 'Completar la serie {{label}}',
+    errors: {
+      invalidWeight: 'Revisa el peso.',
+      invalidReps: 'Las repeticiones deben ser un número mayor que 0.',
+      invalidRpe: 'El RPE debe estar entre 6 y 10.',
+      saveFailed: 'No se ha podido guardar la serie. Inténtalo de nuevo.',
+    },
+  },
 };
 
 export type Translations = typeof es;

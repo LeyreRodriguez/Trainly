@@ -48,3 +48,5 @@ export type WorkoutSession =
   | (WorkoutSessionBase & { status: 'inProgress' })
   | (WorkoutSessionBase & { status: 'completed'; finishedAt: IsoDateTime })
   | (WorkoutSessionBase & { status: 'discarded'; discardedAt: IsoDateTime });
+
+export type CompletedWorkoutSet = Extract<WorkoutSet, { status: 'completed' }>;

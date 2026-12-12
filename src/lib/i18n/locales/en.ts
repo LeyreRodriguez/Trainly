@@ -58,4 +58,28 @@ export const en: Translations = {
     decrease: 'Decrease {{label}}',
     increase: 'Increase {{label}}',
   },
+  train: {
+    start: 'Start',
+    noRoutines: "You don't have any routines yet",
+    noRoutinesHint: 'Create a routine in Planning to start training.',
+    createRoutine: 'Create routine',
+    finish: 'Finish training',
+    loadError: 'Failed to load the training session.',
+    retry: 'Retry',
+    setsDone: '{{done}}/{{total}} sets',
+  },
+  set: {
+    warmupShort: 'W',
+    weightUnit: 'kg',
+    reps: 'reps',
+    weightLabel: 'Weight of set {{label}}',
+    repsLabel: 'Repetitions of set {{label}}',
+    complete: 'Complete set {{label}}',
+    errors: {
+      invalidWeight: 'Check the weight.',
+      invalidReps: 'Repetitions must be a number greater than 0.',
+      invalidRpe: 'RPE must be between 6 and 10.',
+      saveFailed: 'Failed to save the set. Please try again.',
+    },
+  },
 };

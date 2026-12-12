@@ -1,7 +1,12 @@
 import type { Exercise } from './exercise';
 import type { Routine } from './routine';
 import type { WorkoutSet } from './workout-session';
-import { completeSet, finishSession, startSessionFromRoutine } from './workout-session-rules';
+import {
+  completeSet,
+  finishSession,
+  replaceSet,
+  startSessionFromRoutine,
+} from './workout-session-rules';
 
 const now = '2026-12-11T18:00:00.000Z';
 
@@ -97,5 +102,23 @@ describe('finishSession', () => {
 
     expect(finished.status).toBe('completed');
     expect(() => finishSession(finished, now)).toThrow();
+  });
+});
+
+describe('replaceSet', () => {
+  it('replaces only the target set without mutating the original session', () => {
+    const session = startSessionFromRoutine(legDay, new Map([[squat.id, squat]]), dependencies);
+    const exercise = session.exercises[0];
+    const target = exercise.sets[2];
+    const result = completeSet(target, { weightKg: 100, reps: 5, rpe: 8 }, now);
+    if (!result.ok) {
+      throw new Error('Expected a valid set');
+    }
+
+    const updated = replaceSet(session, exercise.id, result.set);
+
+    expect(updated.exercises[0].sets[2]).toEqual(result.set);
+    expect(updated.exercises[0].sets[1]).toBe(exercise.sets[1]);
+    expect(session.exercises[0].sets[2].status).toBe('pending');
   });
 });
