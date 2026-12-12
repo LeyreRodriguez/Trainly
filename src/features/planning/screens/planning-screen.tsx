@@ -1,86 +1,216 @@
 import { useRouter } from 'expo-router';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { CoverImage } from '@/components/ui/cover-image';
-import { routineCoverImages } from '@/components/ui/cover-images';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
-import { ListRow } from '@/components/ui/list-row';
 import { HeaderIconButton, ScreenHeader } from '@/components/ui/screen-header';
 import { BottomTabInset, Spacing } from '@/constants/theme';
-import { useRoutineCovers } from '@/features/exercises/hooks/use-routine-covers';
+import {
+  addMonths,
+  buildDayEvents,
+  buildDayMarkers,
+  type CalendarMonth,
+  type DayEvent,
+  monthOf,
+} from '@/domain/calendar';
+import { fromLocalDate, type LocalDate, toLocalDate } from '@/domain/local-date';
+import type { Routine } from '@/domain/routine';
 import { useTheme } from '@/hooks/use-theme';
 
-import { type RoutinesState, useRoutines } from '../hooks/use-routines';
+import { DayEventRow } from '../components/day-event-row';
+import { MonthCalendar } from '../components/month-calendar';
+import { RoutinePickerModal } from '../components/routine-picker-modal';
+import { usePlanningCalendar } from '../hooks/use-planning-calendar';
 
 export default function PlanningScreen() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const theme = useTheme();
   const router = useRouter();
-  const state = useRoutines();
+
+  const today = toLocalDate(new Date());
+  const [month, setMonth] = useState<CalendarMonth>(() => monthOf(new Date()));
+  const [selectedDate, setSelectedDate] = useState<LocalDate>(today);
+  const [isPicking, setIsPicking] = useState(false);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const { state, reload, planWorkout, removePlannedWorkout } = usePlanningCalendar(month);
+
+  const dayName = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long' }).format(
+    fromLocalDate(selectedDate),
+  );
+  const isPastDay = selectedDate < today;
+
+  function goToToday() {
+    setMonth(monthOf(new Date()));
+    setSelectedDate(today);
+  }
+
+  function changeMonth(delta: number) {
+    setMonth((current) => addMonths(current, delta));
+  }
+
+  function selectDate(date: LocalDate, isInMonth: boolean) {
+    setSelectedDate(date);
+    setActionError(null);
+    if (!isInMonth) {
+      setMonth(monthOf(fromLocalDate(date)));
+    }
+  }
+
+  async function handlePick(routine: Routine) {
+    setIsPicking(false);
+    const error = await planWorkout(routine.id, selectedDate);
+    setActionError(error ? t(`calendar.errors.${error}`) : null);
+  }
+
+  function confirmRemove(event: Extract<DayEvent, { kind: 'planned' }>, name: string) {
+    Alert.alert(
+      t('calendar.removeTitle', { date: dayName }),
+      t('calendar.removeMessage', { name }),
+      [
+        { text: t('planning.cancel'), style: 'cancel' },
+        {
+          text: t('calendar.removeConfirm'),
+          style: 'destructive',
+          onPress: () => {
+            void removePlannedWorkout(event.plannedWorkout.id).then((ok) =>
+              setActionError(ok ? null : t('calendar.errors.removeFailed')),
+            );
+          },
+        },
+      ],
+    );
+  }
+
+  function renderDay() {
+    switch (state.status) {
+      case 'loading':
+        return <ActivityIndicator color={theme.accent} style={styles.status} />;
+      case 'error':
+        return (
+          <View style={styles.status}>
+            <ThemedText>{t('calendar.loadError')}</ThemedText>
+            <Button variant="ghost" label={t('train.retry')} onPress={() => void reload()} />
+          </View>
+        );
+      case 'ready': {
+        const { routines, plannedWorkouts, sessions } = state.data;
+        const routinesById = new Map(routines.map((routine) => [routine.id, routine]));
+        const events = buildDayEvents(selectedDate, plannedWorkouts, sessions);
+
+        if (events.length === 0) {
+          return (
+            <Card>
+              <ThemedText type="small" themeColor="textSecondary">
+                {t('calendar.noEvents')}
+              </ThemedText>
+            </Card>
+          );
+        }
+
+        return events.map((event) => {
+          const routineId =
+            event.kind === 'planned' ? event.plannedWorkout.routineId : event.session.routineId;
+          const routine = routinesById.get(routineId) ?? null;
+          const isPendingPlan = event.kind === 'planned' && event.session === null;
+          return (
+            <DayEventRow
+              key={event.kind === 'planned' ? event.plannedWorkout.id : event.session.id}
+              event={event}
+              routine={routine}
+              onPress={
+                isPendingPlan && selectedDate === today ? () => router.push('/train') : undefined
+              }
+              onLongPress={
+                event.kind === 'planned' && isPendingPlan
+                  ? () => confirmRemove(event, routine?.name ?? '')
+                  : undefined
+              }
+            />
+          );
+        });
+      }
+    }
+  }
+
+  const markers =
+    state.status === 'ready'
+      ? buildDayMarkers(state.data.plannedWorkouts, state.data.sessions)
+      : new Map();
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScreenHeader
           title={t('screens.planning')}
           action={
             <HeaderIconButton
-              accessibilityLabel={t('planning.newRoutine')}
-              icon={<Icon name={Icons.plus} size={22} color="accent" />}
-              onPress={() => router.push('/planning/new')}
+              accessibilityLabel={t('calendar.goToToday')}
+              icon={<Icon name={Icons.calendar} size={22} color="accent" />}
+              onPress={goToToday}
             />
           }
         />
-        <RoutineListContent state={state} />
-      </SafeAreaView>
-    </ThemedView>
-  );
-}
+        <ScrollView contentContainerStyle={styles.content}>
+          <MonthCalendar
+            month={month}
+            today={today}
+            selectedDate={selectedDate}
+            markers={markers}
+            onChangeMonth={changeMonth}
+            onSelectDate={selectDate}
+          />
 
-function RoutineListContent({ state }: { state: RoutinesState }) {
-  const coverFor = useRoutineCovers();
-  const { t } = useTranslation();
-  const theme = useTheme();
-
-  switch (state.status) {
-    case 'loading':
-      return <ActivityIndicator color={theme.accent} style={styles.centered} />;
-    case 'error':
-      return <ThemedText style={styles.centered}>{t('planning.loadError')}</ThemedText>;
-    case 'success':
-      if (state.routines.length === 0) {
-        return (
-          <View style={styles.centered}>
-            <ThemedText type="smallBold">{t('planning.empty')}</ThemedText>
-            <ThemedText type="small" themeColor="textSecondary">
-              {t('planning.emptyHint')}
+          <View style={styles.section}>
+            <ThemedText type="smallBold" accessibilityRole="header" style={styles.sectionTitle}>
+              {selectedDate === today
+                ? t('calendar.todayEvents')
+                : t('calendar.dayEvents', { date: dayName })}
             </ThemedText>
+            {renderDay()}
           </View>
-        );
-      }
-      return (
-        <FlatList
-          data={state.routines}
-          keyExtractor={(routine) => routine.id}
-          contentContainerStyle={styles.list}
-          renderItem={({ item }) => (
-            <ListRow
-              title={item.name}
-              subtitle={t('planning.exerciseCount', { count: item.exercises.length })}
-              leading={<CoverImage source={routineCoverImages[coverFor(item)]} />}
+
+          {actionError && (
+            <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
+              {actionError}
+            </ThemedText>
+          )}
+
+          {!isPastDay && state.status === 'ready' && (
+            <Button
+              fullWidth
+              label={t('calendar.addWorkout')}
+              icon={<Icon name={Icons.plus} size={16} color="textOnAccent" />}
+              onPress={() => setIsPicking(true)}
             />
           )}
-        />
-      );
-  }
+        </ScrollView>
+      </SafeAreaView>
+
+      <RoutinePickerModal
+        visible={isPicking}
+        routines={state.status === 'ready' ? state.data.routines : []}
+        onPick={(routine) => void handlePick(routine)}
+        onCreateRoutine={() => {
+          setIsPicking(false);
+          router.push('/planning/new');
+        }}
+        onClose={() => setIsPicking(false)}
+      />
+    </ThemedView>
+  );
 }
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, paddingHorizontal: Spacing.four },
-  centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
-  list: { gap: Spacing.two, paddingBottom: BottomTabInset + Spacing.four },
+  content: { gap: Spacing.four, paddingBottom: BottomTabInset + Spacing.four },
+  status: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.four },
+  section: { gap: Spacing.two },
+  sectionTitle: { fontSize: 18, lineHeight: 24 },
 });

@@ -88,8 +88,21 @@ INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group) VALUES
   ('catalog-triceps-pushdown', 'catalog', 'exercises.tricepsPushdown', 'triceps');
 `;
 
+const plannedWorkoutsSchema = `
+CREATE TABLE planned_workouts (
+  id TEXT PRIMARY KEY NOT NULL,
+  routine_id TEXT NOT NULL REFERENCES routines (id) ON DELETE CASCADE,
+  scheduled_date TEXT NOT NULL CHECK (
+    length(scheduled_date) = 10 AND scheduled_date GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'
+  ),
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_planned_workouts_date ON planned_workouts (scheduled_date);
+`;
+
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
-const migrations: readonly string[] = [initialSchema, exerciseCatalogSeed];
+const migrations: readonly string[] = [initialSchema, exerciseCatalogSeed, plannedWorkoutsSchema];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');
