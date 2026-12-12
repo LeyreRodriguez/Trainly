@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, Vibration, View } from 'react-native';
+import { StyleSheet, Vibration, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { ThemedView } from '@/components/themed-view';
-import { Spacing } from '@/constants/theme';
+import { Card } from '@/components/ui/card';
+import { Chip } from '@/components/ui/chip';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDuration } from '@/lib/format/duration';
 
@@ -27,8 +28,10 @@ export function RestTimer({ rest, onAdjust, onSkip }: RestTimerProps) {
     return () => clearInterval(interval);
   }, []);
 
-  const remainingSeconds = Math.ceil(rest.targetSeconds - (now - rest.startedAt) / 1000);
+  const elapsedSeconds = (now - rest.startedAt) / 1000;
+  const remainingSeconds = Math.ceil(rest.targetSeconds - elapsedSeconds);
   const isOver = remainingSeconds <= 0;
+  const progress = rest.targetSeconds > 0 ? Math.min(1, elapsedSeconds / rest.targetSeconds) : 1;
 
   useEffect(() => {
     if (isOver && !hasVibratedRef.current) {
@@ -41,57 +44,46 @@ export function RestTimer({ rest, onAdjust, onSkip }: RestTimerProps) {
   }, [isOver]);
 
   return (
-    <ThemedView type="backgroundElement" style={styles.container}>
-      <View style={styles.texts}>
-        <ThemedText type="small" themeColor="textSecondary">
+    <Card style={styles.card}>
+      <View style={styles.top}>
+        <ThemedText type="smallBold" themeColor="textSecondary">
           {isOver ? t('rest.ready') : t('rest.title')}
         </ThemedText>
-        <ThemedText type="subtitle" themeColor={isOver ? 'accent' : 'text'}>
+        <ThemedText
+          style={styles.time}
+          themeColor={isOver ? 'accent' : 'text'}
+          accessibilityRole="timer"
+          accessibilityLiveRegion="polite">
           {isOver ? `+${formatDuration(-remainingSeconds)}` : formatDuration(remainingSeconds)}
         </ThemedText>
       </View>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('rest.subtractLabel')}
-        onPress={() => onAdjust(-15)}
-        style={[styles.button, { backgroundColor: theme.backgroundSelected }]}>
-        <ThemedText type="smallBold">−15</ThemedText>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('rest.addLabel')}
-        onPress={() => onAdjust(15)}
-        style={[styles.button, { backgroundColor: theme.backgroundSelected }]}>
-        <ThemedText type="smallBold">+15</ThemedText>
-      </Pressable>
-      <Pressable
-        accessibilityRole="button"
-        onPress={onSkip}
-        style={[styles.button, { backgroundColor: theme.accent }]}>
-        <ThemedText type="smallBold" themeColor="textOnAccent">
-          {t('rest.skip')}
-        </ThemedText>
-      </Pressable>
-    </ThemedView>
+      <View
+        style={[styles.track, { backgroundColor: theme.backgroundSelected }]}
+        importantForAccessibility="no">
+        <View
+          style={[styles.fill, { backgroundColor: theme.accent, width: `${progress * 100}%` }]}
+        />
+      </View>
+      <View style={styles.actions}>
+        <Chip
+          label="−15"
+          accessibilityLabel={t('rest.subtractLabel')}
+          onPress={() => onAdjust(-15)}
+        />
+        <Chip label="+15" accessibilityLabel={t('rest.addLabel')} onPress={() => onAdjust(15)} />
+        <View style={styles.spacer} />
+        <Chip label={t('rest.skip')} selected onPress={onSkip} />
+      </View>
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: Spacing.two,
-    padding: Spacing.three,
-    borderRadius: Spacing.three,
-    marginBottom: Spacing.three,
-  },
-  texts: { flex: 1 },
-  button: {
-    minWidth: 48,
-    minHeight: 44,
-    paddingHorizontal: Spacing.two,
-    borderRadius: Spacing.two,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  card: { gap: Spacing.three },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  time: { fontSize: 28, lineHeight: 34, fontWeight: 700, fontVariant: ['tabular-nums'] },
+  track: { height: 6, borderRadius: Radius.pill, overflow: 'hidden' },
+  fill: { height: '100%', borderRadius: Radius.pill },
+  actions: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  spacer: { flex: 1 },
 });

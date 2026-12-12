@@ -1,10 +1,14 @@
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, FlatList, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, FlatList, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
+import { Icon, Icons } from '@/components/ui/icon';
+import { IconBadge } from '@/components/ui/icon-badge';
+import { ListRow } from '@/components/ui/list-row';
+import { HeaderIconButton, ScreenHeader } from '@/components/ui/screen-header';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -12,24 +16,22 @@ import { type RoutinesState, useRoutines } from '../hooks/use-routines';
 
 export default function PlanningScreen() {
   const { t } = useTranslation();
-  const theme = useTheme();
   const router = useRouter();
   const state = useRoutines();
 
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <View style={styles.header}>
-          <ThemedText type="subtitle">{t('screens.planning')}</ThemedText>
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push('/planning/new')}
-            style={[styles.primaryButton, { backgroundColor: theme.accent }]}>
-            <ThemedText type="smallBold" themeColor="textOnAccent">
-              {t('planning.newRoutine')}
-            </ThemedText>
-          </Pressable>
-        </View>
+        <ScreenHeader
+          title={t('screens.planning')}
+          action={
+            <HeaderIconButton
+              accessibilityLabel={t('planning.newRoutine')}
+              icon={<Icon name={Icons.plus} size={22} color="accent" />}
+              onPress={() => router.push('/planning/new')}
+            />
+          }
+        />
         <RoutineListContent state={state} />
       </SafeAreaView>
     </ThemedView>
@@ -62,12 +64,11 @@ function RoutineListContent({ state }: { state: RoutinesState }) {
           keyExtractor={(routine) => routine.id}
           contentContainerStyle={styles.list}
           renderItem={({ item }) => (
-            <ThemedView type="backgroundElement" style={styles.card}>
-              <ThemedText type="smallBold">{item.name}</ThemedText>
-              <ThemedText type="small" themeColor="textSecondary">
-                {t('planning.exerciseCount', { count: item.exercises.length })}
-              </ThemedText>
-            </ThemedView>
+            <ListRow
+              title={item.name}
+              subtitle={t('planning.exerciseCount', { count: item.exercises.length })}
+              leading={<IconBadge name={Icons.dumbbell} />}
+            />
           )}
         />
       );
@@ -77,19 +78,6 @@ function RoutineListContent({ state }: { state: RoutinesState }) {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, paddingHorizontal: Spacing.four },
-  header: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    paddingVertical: Spacing.three,
-  },
-  primaryButton: {
-    minHeight: 44,
-    justifyContent: 'center',
-    paddingHorizontal: Spacing.three,
-    borderRadius: Spacing.three,
-  },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
   list: { gap: Spacing.two, paddingBottom: BottomTabInset + Spacing.four },
-  card: { padding: Spacing.three, borderRadius: Spacing.three, gap: Spacing.one },
 });

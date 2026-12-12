@@ -3,13 +3,23 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Chip } from '@/components/ui/chip';
+import { Icon, Icons } from '@/components/ui/icon';
+import { Radius, Spacing } from '@/constants/theme';
 import { type Rpe, rpeValues } from '@/domain/rpe';
 import type { CompletedWorkoutSet, WorkoutSet } from '@/domain/workout-session';
 import type { SetInput } from '@/domain/workout-session-rules';
 import { useTheme } from '@/hooks/use-theme';
 
 import type { LogSetError } from '../hooks/use-workout-session';
+
+/** Column widths shared with the table header in ActiveWorkout. */
+export const setColumns = StyleSheet.create({
+  set: { width: 36, alignItems: 'center' },
+  value: { flex: 1 },
+  rpe: { width: 56, alignItems: 'center' },
+  check: { width: 44, alignItems: 'center' },
+});
 
 type SetRowProps = {
   set: WorkoutSet;
@@ -28,10 +38,12 @@ export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const completed = set.status === 'completed' ? set : null;
+  const isWarmup = set.kind === 'warmup';
 
   const [weightText, setWeightText] = useState(completed ? String(completed.weightKg) : '');
   const [repsText, setRepsText] = useState(completed ? String(completed.reps) : '');
   const [rpe, setRpe] = useState<Rpe | null>(completed?.rpe ?? null);
+  const [isRpeOpen, setIsRpeOpen] = useState(false);
   const [error, setError] = useState<LogSetError | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
@@ -45,90 +57,116 @@ export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
     if (result === null) {
       setWeightText(String(weightKg));
       setRepsText(String(reps));
+      setIsRpeOpen(false);
     }
   }
 
   const inputStyle = [
     styles.input,
-    { color: theme.text, backgroundColor: theme.backgroundSelected },
+    {
+      color: theme.text,
+      backgroundColor: completed ? 'transparent' : theme.backgroundSelected,
+    },
   ];
 
   return (
     <View style={styles.container}>
-      <View style={styles.row}>
-        <ThemedText
-          type="smallBold"
-          themeColor={set.kind === 'warmup' ? 'textSecondary' : 'text'}
-          style={styles.label}>
-          {label}
-        </ThemedText>
-        <TextInput
-          value={weightText}
-          onChangeText={setWeightText}
-          keyboardType="decimal-pad"
-          placeholder={previousSet ? String(previousSet.weightKg) : '0'}
-          placeholderTextColor={theme.textSecondary}
-          accessibilityLabel={t('set.weightLabel', { label })}
-          style={inputStyle}
-        />
-        <ThemedText type="small" themeColor="textSecondary">
-          {t('set.weightUnit')}
-        </ThemedText>
-        <TextInput
-          value={repsText}
-          onChangeText={setRepsText}
-          keyboardType="number-pad"
-          placeholder={previousSet ? String(previousSet.reps) : '0'}
-          placeholderTextColor={theme.textSecondary}
-          accessibilityLabel={t('set.repsLabel', { label })}
-          style={inputStyle}
-        />
-        <ThemedText type="small" themeColor="textSecondary">
-          {t('set.reps')}
-        </ThemedText>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={t('set.complete', { label })}
-          accessibilityState={{ checked: completed !== null, disabled: isSaving }}
-          disabled={isSaving}
-          onPress={() => void handleComplete()}
-          style={[
-            styles.checkButton,
-            { backgroundColor: completed ? theme.accent : theme.backgroundSelected },
-          ]}>
-          <ThemedText type="smallBold" themeColor={completed ? 'textOnAccent' : 'textSecondary'}>
-            ✓
-          </ThemedText>
-        </Pressable>
+      <View style={[styles.row, completed && { backgroundColor: theme.backgroundSelected }]}>
+        <View style={setColumns.set}>
+          {isWarmup ? (
+            <View style={[styles.warmupChip, { borderColor: theme.textSecondary }]}>
+              <ThemedText type="smallBold" themeColor="textSecondary">
+                {label}
+              </ThemedText>
+            </View>
+          ) : (
+            <ThemedText type="smallBold">{label}</ThemedText>
+          )}
+        </View>
+        <View style={setColumns.value}>
+          <TextInput
+            value={weightText}
+            onChangeText={setWeightText}
+            editable={!completed}
+            keyboardType="decimal-pad"
+            placeholder={previousSet ? String(previousSet.weightKg) : '0'}
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel={t('set.weightLabel', { label })}
+            style={inputStyle}
+          />
+        </View>
+        <View style={setColumns.value}>
+          <TextInput
+            value={repsText}
+            onChangeText={setRepsText}
+            editable={!completed}
+            keyboardType="number-pad"
+            placeholder={previousSet ? String(previousSet.reps) : '0'}
+            placeholderTextColor={theme.textSecondary}
+            accessibilityLabel={t('set.repsLabel', { label })}
+            style={inputStyle}
+          />
+        </View>
+        <View style={setColumns.rpe}>
+          {!isWarmup && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={t('set.rpeLabel', { label })}
+              accessibilityValue={{ text: rpe === null ? '–' : String(rpe) }}
+              accessibilityState={{ disabled: completed !== null, expanded: isRpeOpen }}
+              disabled={completed !== null}
+              onPress={() => setIsRpeOpen((open) => !open)}
+              style={[
+                styles.rpeButton,
+                !completed && { backgroundColor: theme.backgroundSelected },
+                isRpeOpen && { borderColor: theme.accent },
+              ]}>
+              <ThemedText type="smallBold" themeColor={rpe === null ? 'textSecondary' : 'text'}>
+                {rpe ?? '–'}
+              </ThemedText>
+            </Pressable>
+          )}
+        </View>
+        <View style={setColumns.check}>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('set.complete', { label })}
+            accessibilityState={{ checked: completed !== null, disabled: isSaving || !!completed }}
+            disabled={isSaving || completed !== null}
+            onPress={() => void handleComplete()}
+            style={[
+              styles.checkButton,
+              completed
+                ? { backgroundColor: theme.accent, borderColor: theme.accent }
+                : { borderColor: theme.textSecondary },
+            ]}>
+            <Icon
+              name={Icons.check}
+              size={18}
+              color={completed ? 'textOnAccent' : 'textSecondary'}
+            />
+          </Pressable>
+        </View>
       </View>
 
-      {set.kind === 'working' && (
+      {isRpeOpen && !completed && (
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={styles.rpeRow}>
-          <ThemedText type="small" themeColor="textSecondary">
-            RPE
-          </ThemedText>
-          {rpeValues.map((value) => {
-            const isSelected = rpe === value;
-            return (
-              <Pressable
-                key={value}
-                accessibilityRole="button"
-                accessibilityLabel={`RPE ${value}`}
-                accessibilityState={{ selected: isSelected }}
-                onPress={() => setRpe(isSelected ? null : value)}
-                style={[
-                  styles.rpeChip,
-                  { backgroundColor: isSelected ? theme.accent : theme.backgroundSelected },
-                ]}>
-                <ThemedText type="small" themeColor={isSelected ? 'textOnAccent' : 'text'}>
-                  {value}
-                </ThemedText>
-              </Pressable>
-            );
-          })}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.rpeOptions}>
+          {rpeValues.map((value) => (
+            <Chip
+              key={value}
+              label={String(value)}
+              accessibilityLabel={`RPE ${value}`}
+              selected={rpe === value}
+              onPress={() => {
+                setRpe(rpe === value ? null : value);
+                setIsRpeOpen(false);
+              }}
+            />
+          ))}
         </ScrollView>
       )}
 
@@ -143,29 +181,44 @@ export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
-  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  label: { width: 24, textAlign: 'center' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    paddingVertical: Spacing.one,
+    borderRadius: Radius.small,
+  },
+  warmupChip: {
+    minWidth: 28,
+    height: 28,
+    borderWidth: 1,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
   input: {
-    width: 64,
-    minHeight: 44,
-    borderRadius: Spacing.two,
+    minHeight: 40,
+    borderRadius: Radius.small,
     textAlign: 'center',
     fontSize: 16,
+    fontWeight: 600,
+  },
+  rpeButton: {
+    width: 48,
+    minHeight: 40,
+    borderRadius: Radius.small,
+    borderWidth: 1.5,
+    borderColor: 'transparent',
+    alignItems: 'center',
+    justifyContent: 'center',
   },
   checkButton: {
-    width: 44,
-    height: 44,
-    marginLeft: 'auto',
-    borderRadius: Spacing.two,
+    width: 36,
+    height: 36,
+    borderRadius: Radius.pill,
+    borderWidth: 1.5,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  rpeRow: { alignItems: 'center', gap: Spacing.one, paddingLeft: 32 },
-  rpeChip: {
-    minWidth: 40,
-    minHeight: 36,
-    borderRadius: Spacing.two,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
+  rpeOptions: { gap: Spacing.two, paddingLeft: 44 },
 });

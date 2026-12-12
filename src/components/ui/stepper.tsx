@@ -2,8 +2,10 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+import { Icon, Icons } from './icon';
 
 type StepperProps = {
   label: string;
@@ -15,6 +17,7 @@ type StepperProps = {
   formatValue?: (value: number) => string;
 };
 
+/** Settings-style row: label on the left, − value + on the right. */
 export function Stepper({
   label,
   value,
@@ -30,23 +33,24 @@ export function Stepper({
   const canIncrease = value + step <= max;
 
   return (
-    <View style={styles.container}>
-      <ThemedText type="small" themeColor="textSecondary">
+    <View style={styles.row}>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.label}>
         {label}
       </ThemedText>
-      <View style={styles.controls}>
+      <View style={[styles.controls, { backgroundColor: theme.backgroundSelected }]}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={t('common.decrease', { label })}
           disabled={!canDecrease}
           onPress={() => onChange(value - step)}
-          style={[
-            styles.button,
-            { backgroundColor: theme.backgroundSelected, opacity: canDecrease ? 1 : 0.4 },
-          ]}>
-          <ThemedText type="smallBold">−</ThemedText>
+          style={[styles.button, !canDecrease && styles.disabled]}>
+          <Icon name={Icons.minus} size={16} />
         </Pressable>
-        <ThemedText type="smallBold" style={styles.value}>
+        <ThemedText
+          type="smallBold"
+          style={styles.value}
+          accessibilityLiveRegion="polite"
+          accessibilityLabel={`${label}: ${formatValue(value)}`}>
           {formatValue(value)}
         </ThemedText>
         <Pressable
@@ -54,11 +58,8 @@ export function Stepper({
           accessibilityLabel={t('common.increase', { label })}
           disabled={!canIncrease}
           onPress={() => onChange(value + step)}
-          style={[
-            styles.button,
-            { backgroundColor: theme.backgroundSelected, opacity: canIncrease ? 1 : 0.4 },
-          ]}>
-          <ThemedText type="smallBold">+</ThemedText>
+          style={[styles.button, !canIncrease && styles.disabled]}>
+          <Icon name={Icons.plus} size={16} color="accent" />
         </Pressable>
       </View>
     </View>
@@ -66,14 +67,15 @@ export function Stepper({
 }
 
 const styles = StyleSheet.create({
-  container: { gap: Spacing.one },
-  controls: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
-  button: {
-    width: 44,
-    height: 44,
-    borderRadius: Spacing.two,
+  row: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
+  label: { flex: 1 },
+  controls: {
+    flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
+    borderRadius: Radius.pill,
+    paddingHorizontal: Spacing.one,
   },
-  value: { minWidth: 48, textAlign: 'center' },
+  button: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  disabled: { opacity: 0.3 },
+  value: { minWidth: 44, textAlign: 'center' },
 });
