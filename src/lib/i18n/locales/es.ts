@@ -142,7 +142,7 @@ export const es = {
     notesPlaceholder: 'Ej.: superserie, tempo, técnica…',
     notesCounter: '{{count}}/{{max}}',
     errorTitle: 'No se puede guardar la rutina',
-        editRoutine: 'Editar rutina',
+    editRoutine: 'Editar rutina',
     editRoutineNamed: 'Editar {{name}}',
     routineNotFound: 'Esta rutina ya no existe.',
     routineLoadError: 'No se ha podido cargar la rutina.',

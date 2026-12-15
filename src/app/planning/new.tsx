@@ -1,1 +1,1 @@
-export { default } from '@/features/planning/screens/new-routine-screen';
+export { default } from '@/features/planning/screens/routine-editor-screen';

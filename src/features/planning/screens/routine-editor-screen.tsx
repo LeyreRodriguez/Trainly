@@ -23,9 +23,12 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Radius, Spacing } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
 import { createId, nowIso } from '@/domain/ids';
+import type { Routine } from '@/domain/routine';
 import {
   createRoutine,
   defaultRoutineExercise,
+  routineToDraft,
+  updateRoutine,
   type RoutineExerciseDraft,
   type RoutineValidationError,
 } from '@/domain/routine-rules';
@@ -33,22 +36,36 @@ import { ExerciseBrowser } from '@/features/exercises/components/exercise-browse
 import { ExerciseThumbnail } from '@/features/exercises/components/exercise-thumbnail';
 import { useExerciseCatalog } from '@/features/exercises/hooks/use-exercise-catalog';
 import { useTheme } from '@/hooks/use-theme';
-import { saveRoutine } from '@/lib/database/repositories/routine-repository';
+import { archiveRoutine, saveRoutine } from '@/lib/database/repositories/routine-repository';
 import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
+
 import { RoutineExerciseEditor } from '../components/routine-exercise-editor';
 
 type EditorError = RoutineValidationError | 'saveFailed';
 
+type RoutineEditorProps = {
+  /** The routine to edit, or null to create a new one. */
+  routine: Routine | null;
+};
+
+/** Route /planning/new: the editor with an empty routine. */
 export default function NewRoutineScreen() {
+  return <RoutineEditor routine={null} />;
+}
+
+/** Creates a routine (routine = null) or edits an existing one. */
+export function RoutineEditor({ routine }: RoutineEditorProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const db = useSQLiteContext();
   const catalog = useExerciseCatalog();
 
-  const [name, setName] = useState('');
-  const [exercises, setExercises] = useState<RoutineExerciseDraft[]>([]);
+  const [name, setName] = useState(() => routine?.name ?? '');
+  const [exercises, setExercises] = useState<RoutineExerciseDraft[]>(() =>
+    routine ? routineToDraft(routine).exercises : [],
+  );
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
@@ -100,7 +117,11 @@ export default function NewRoutineScreen() {
   }
 
   async function handleSave() {
-    const result = createRoutine({ name, exercises }, { createId, now: nowIso });
+    const draft = { name, exercises };
+    const dependencies = { createId, now: nowIso };
+    const result = routine
+      ? updateRoutine(routine, draft, dependencies)
+      : createRoutine(draft, dependencies);
     if (!result.ok) {
       showError(result.error);
       return;
@@ -113,6 +134,31 @@ export default function NewRoutineScreen() {
       console.error('Failed to save routine', saveError);
       setIsSaving(false);
       showError('saveFailed');
+    }
+  }
+
+  function confirmDelete(routineToDelete: Routine) {
+    Alert.alert(
+      t('planning.deleteConfirmTitle', { name: routineToDelete.name }),
+      t('planning.deleteConfirmMessage'),
+      [
+        { text: t('planning.cancel'), style: 'cancel' },
+        {
+          text: t('planning.deleteRoutine'),
+          style: 'destructive',
+          onPress: () => void handleDelete(routineToDelete),
+        },
+      ],
+    );
+  }
+
+  async function handleDelete(routineToDelete: Routine) {
+    try {
+      await archiveRoutine(db, routineToDelete.id, nowIso());
+      router.back();
+    } catch (deleteError: unknown) {
+      console.error('Failed to delete routine', deleteError);
+      Alert.alert(t('planning.deleteFailed'));
     }
   }
 
@@ -152,7 +198,10 @@ export default function NewRoutineScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea}>
-        <ScreenHeader title={t('planning.newRoutine')} onBack={() => router.back()} />
+        <ScreenHeader
+          title={routine ? t('planning.editRoutine') : t('planning.newRoutine')}
+          onBack={() => router.back()}
+        />
 
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
           <View style={styles.section}>
@@ -240,6 +289,18 @@ export default function NewRoutineScreen() {
               onPress={() => setIsPicking(true)}
             />
           </View>
+
+          {routine && (
+            <Pressable
+              accessibilityRole="button"
+              onPress={() => confirmDelete(routine)}
+              style={styles.deleteButton}>
+              <Icon name={Icons.trash} size={18} color="danger" />
+              <ThemedText type="smallBold" themeColor="danger">
+                {t('planning.deleteRoutine')}
+              </ThemedText>
+            </Pressable>
+          )}
         </ScrollView>
 
         <View style={styles.footer}>
@@ -271,6 +332,13 @@ const styles = StyleSheet.create({
   exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   index: { width: 16, textAlign: 'center' },
   exerciseTexts: { flex: 1, gap: 2 },
+  deleteButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: Spacing.two,
+    minHeight: 48,
+  },
   addCircle: {
     width: 32,
     height: 32,

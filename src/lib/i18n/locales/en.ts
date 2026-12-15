@@ -145,7 +145,7 @@ export const en: Translations = {
     notesPlaceholder: 'E.g. superset, tempo, technique…',
     notesCounter: '{{count}}/{{max}}',
     errorTitle: "Can't save routine",
-        editRoutine: 'Edit routine',
+    editRoutine: 'Edit routine',
     editRoutineNamed: 'Edit {{name}}',
     routineNotFound: 'This routine no longer exists.',
     routineLoadError: "Couldn't load the routine.",
