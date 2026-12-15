@@ -179,6 +179,7 @@ export const en: Translations = {
     createRoutine: 'Create routine',
     finish: 'Mark as completed',
     target: '{{min}}–{{max}} reps · {{rest}} rest',
+    notesLabel: 'Details: {{notes}}',
     collapseHint: 'Hides the sets',
     expandHint: 'Shows the sets',
     sessionMeta_one: '{{elapsed}} • {{count}} exercise',

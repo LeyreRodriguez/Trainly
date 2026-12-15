@@ -176,6 +176,7 @@ export const es = {
     createRoutine: 'Crear rutina',
     finish: 'Marcar como completada',
     target: '{{min}}–{{max}} reps · {{rest}} de descanso',
+    notesLabel: 'Detalles: {{notes}}',
     collapseHint: 'Oculta las series',
     expandHint: 'Muestra las series',
     sessionMeta_one: '{{elapsed}} • {{count}} ejercicio',

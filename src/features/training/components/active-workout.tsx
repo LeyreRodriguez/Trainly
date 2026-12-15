@@ -23,6 +23,7 @@ import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import type { LogSetError } from '../hooks/use-workout-session';
+import { ExerciseNotes } from './exercise-notes';
 import { SessionHeader } from './session-header';
 import { setColumns, SetRow } from './set-row';
 
@@ -123,7 +124,9 @@ export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: Active
                   color="textSecondary"
                 />
               </Pressable>
-
+              {exercise.notes !== null && (
+                <ExerciseNotes notes={exercise.notes} isCollapsed={isCollapsed} />
+              )}
               {/* Hidden instead of unmounted, so values typed but not logged yet are kept. */}
               <View style={[styles.sets, isCollapsed && styles.hidden]}>
                 <View style={styles.tableHeader} importantForAccessibility="no-hide-descendants">
