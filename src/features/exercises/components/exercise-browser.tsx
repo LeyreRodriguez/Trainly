@@ -42,7 +42,7 @@ export function ExerciseBrowser({
   getAccessibilityLabel,
   contentPaddingBottom = Spacing.four,
 }: ExerciseBrowserProps) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const theme = useTheme();
   const [filter, setFilter] = useState<MuscleFilter>('all');
   const [query, setQuery] = useState('');
@@ -56,7 +56,9 @@ export function ExerciseBrowser({
       ({ exercise, name }) =>
         (filter === 'all' || exercise.primaryMuscleGroup === filter) &&
         normalize(name).includes(normalizedQuery),
-    );
+    )
+    // Alphabetical in the current language, so a long catalog is easy to scan.
+    .sort((first, second) => first.name.localeCompare(second.name, i18n.language));
 
   return (
     <View style={styles.container}>
