@@ -1,0 +1,182 @@
+import { useTranslation } from 'react-i18next';
+import { Pressable, StyleSheet, View } from 'react-native';
+
+import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/button';
+import { Icon, Icons } from '@/components/ui/icon';
+import { Radius, Spacing } from '@/constants/theme';
+import { canAddSessionSet, canRemoveSessionSet } from '@/domain/session-editing';
+import type { SessionExercise, SetKind, WorkoutSet } from '@/domain/workout-session';
+import { useTheme } from '@/hooks/use-theme';
+
+type SessionExerciseEditorProps = {
+  exercise: SessionExercise;
+  /** Already translated, for accessibility labels. */
+  exerciseName: string;
+  onAddSet: (kind: SetKind) => void;
+  onRemoveSet: (set: WorkoutSet) => void;
+  onRemoveExercise: () => void;
+  onDone: () => void;
+};
+
+/** Edit mode of an exercise card: add or remove sets for today, or drop the exercise. */
+export function SessionExerciseEditor({
+  exercise,
+  exerciseName,
+  onAddSet,
+  onRemoveSet,
+  onRemoveExercise,
+  onDone,
+}: SessionExerciseEditorProps) {
+  const { t } = useTranslation();
+
+  // Numbers restart for each kind: C1, C2… and 1, 2, 3…
+  const numbers = exercise.sets.map(
+    (set, index) =>
+      exercise.sets.slice(0, index + 1).filter((candidate) => candidate.kind === set.kind).length,
+  );
+
+  return (
+    <View style={styles.container}>
+      {exercise.sets.map((set, index) => (
+        <EditableSetRow
+          key={set.id}
+          set={set}
+          number={numbers[index]}
+          canRemove={canRemoveSessionSet(exercise, set) === null}
+          onRemove={() => onRemoveSet(set)}
+        />
+      ))}
+
+      <View style={styles.addRow}>
+        {canAddSessionSet(exercise, 'working') && (
+          <Button
+            variant="outline"
+            label={t('planning.addWorkingSet')}
+            icon={<Icon name={Icons.plus} size={16} color="accent" />}
+            accessibilityLabel={t('planning.addWorkingSetLabel')}
+            onPress={() => onAddSet('working')}
+          />
+        )}
+        {canAddSessionSet(exercise, 'warmup') && (
+          <Button
+            variant="outline"
+            label={t('planning.addWarmupSet')}
+            icon={<Icon name={Icons.plus} size={16} color="accent" />}
+            accessibilityLabel={t('planning.addWarmupSetLabel')}
+            onPress={() => onAddSet('warmup')}
+          />
+        )}
+      </View>
+
+      <View style={styles.footer}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('planning.removeExercise', { name: exerciseName })}
+          onPress={onRemoveExercise}
+          style={styles.removeExercise}>
+          <Icon name={Icons.trash} size={18} color="danger" />
+          <ThemedText type="smallBold" themeColor="danger">
+            {t('train.removeExercise')}
+          </ThemedText>
+        </Pressable>
+        <Button label={t('train.doneEditing')} onPress={onDone} />
+      </View>
+    </View>
+  );
+}
+
+type EditableSetRowProps = {
+  set: WorkoutSet;
+  number: number;
+  canRemove: boolean;
+  onRemove: () => void;
+};
+
+function EditableSetRow({ set, number, canRemove, onRemove }: EditableSetRowProps) {
+  const { t } = useTranslation();
+  const theme = useTheme();
+  const isWarmup = set.kind === 'warmup';
+  const isCompleted = set.status === 'completed';
+
+  return (
+    <View style={[styles.setRow, { backgroundColor: theme.backgroundSelected }]}>
+      <View
+        style={[
+          styles.badge,
+          isWarmup
+            ? { borderColor: theme.textSecondary, borderWidth: 1 }
+            : { backgroundColor: theme.accent },
+        ]}>
+        <ThemedText type="smallBold" themeColor={isWarmup ? 'textSecondary' : 'textOnAccent'}>
+          {isWarmup ? t('set.warmupShort') : number}
+        </ThemedText>
+      </View>
+      <ThemedText type="small" style={styles.setLabel}>
+        {isWarmup ? t('planning.warmupSet') : t('planning.workingSet')}
+      </ThemedText>
+      {isCompleted && (
+        <View style={styles.done}>
+          <Icon name={Icons.check} size={14} color="accent" />
+          <ThemedText type="small" themeColor="accent">
+            {t('train.setLogged')}
+          </ThemedText>
+        </View>
+      )}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={
+          isWarmup
+            ? t('planning.removeWarmupSet', { number })
+            : t('planning.removeWorkingSet', { number })
+        }
+        accessibilityHint={
+          canRemove ? undefined : isCompleted ? t('train.loggedSetHint') : t('planning.lastSetHint')
+        }
+        accessibilityState={{ disabled: !canRemove }}
+        disabled={!canRemove}
+        onPress={onRemove}
+        hitSlop={8}
+        style={[styles.trashButton, !canRemove && styles.disabled]}>
+        <Icon name={Icons.trash} size={18} color={canRemove ? 'danger' : 'textSecondary'} />
+      </Pressable>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: { gap: Spacing.two },
+  setRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 12,
+    minHeight: 48,
+    paddingLeft: 12,
+    borderRadius: Radius.medium,
+  },
+  badge: {
+    minWidth: 28,
+    height: 28,
+    borderRadius: Radius.pill,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  setLabel: { flex: 1 },
+  done: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  trashButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
+  disabled: { opacity: 0.4 },
+  addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  footer: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: Spacing.two,
+    marginTop: Spacing.one,
+  },
+  removeExercise: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: Spacing.two,
+    minHeight: 44,
+  },
+});

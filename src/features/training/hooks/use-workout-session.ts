@@ -2,9 +2,18 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 
+import type { Exercise } from '@/domain/exercise';
 import { createId, nowIso } from '@/domain/ids';
 import type { Routine } from '@/domain/routine';
-import type { WorkoutSession, WorkoutSet } from '@/domain/workout-session';
+import {
+  addSessionExercise,
+  addSessionSet,
+  removeSessionExercise,
+  removeSessionSet,
+  type SessionEditError,
+  type SessionEditResult,
+} from '@/domain/session-editing';
+import type { SetKind, WorkoutSession, WorkoutSet } from '@/domain/workout-session';
 import {
   completeSet,
   finishSession,
@@ -29,6 +38,8 @@ export type WorkoutState =
   | { status: 'active'; session: WorkoutSession };
 
 export type LogSetError = SetValidationError | 'saveFailed';
+
+export type EditWorkoutError = SessionEditError | 'saveFailed';
 
 export type RestTimerState = {
   sessionExerciseId: string;
@@ -175,6 +186,62 @@ export function useWorkoutSession() {
     return null;
   }
 
+  // ---------- Editing today's workout (the routine is not touched) ----------
+
+  /** Saves the edited session and shows it. Returns null when it worked. */
+  async function applyEdit(result: SessionEditResult): Promise<EditWorkoutError | null> {
+    if (!result.ok) {
+      return result.error;
+    }
+    try {
+      await saveSession(db, result.session);
+    } catch (error: unknown) {
+      console.error('Failed to save workout changes', error);
+      return 'saveFailed';
+    }
+    setState((current) =>
+      current.status === 'active' ? { status: 'active', session: result.session } : current,
+    );
+    return null;
+  }
+
+  async function addSet(
+    sessionExerciseId: string,
+    kind: SetKind,
+  ): Promise<EditWorkoutError | null> {
+    if (state.status !== 'active') {
+      return null;
+    }
+    return applyEdit({
+      ok: true,
+      session: addSessionSet(state.session, sessionExerciseId, kind, createId),
+    });
+  }
+
+  async function removeSet(
+    sessionExerciseId: string,
+    setId: string,
+  ): Promise<EditWorkoutError | null> {
+    if (state.status !== 'active') {
+      return null;
+    }
+    return applyEdit(removeSessionSet(state.session, sessionExerciseId, setId));
+  }
+
+  async function addExercise(exercise: Exercise): Promise<EditWorkoutError | null> {
+    if (state.status !== 'active') {
+      return null;
+    }
+    return applyEdit({ ok: true, session: addSessionExercise(state.session, exercise, createId) });
+  }
+
+  async function removeExercise(sessionExerciseId: string): Promise<EditWorkoutError | null> {
+    if (state.status !== 'active') {
+      return null;
+    }
+    return applyEdit(removeSessionExercise(state.session, sessionExerciseId));
+  }
+
   // ---------- Finish ----------
 
   async function finish(): Promise<void> {
@@ -194,5 +261,18 @@ export function useWorkoutSession() {
     }
   }
 
-  return { state, rest, start, logSet, adjustRest, skipRest: endRest, finish, reload: load };
+  return {
+    state,
+    rest,
+    start,
+    logSet,
+    adjustRest,
+    skipRest: endRest,
+    addSet,
+    removeSet,
+    addExercise,
+    removeExercise,
+    finish,
+    reload: load,
+  };
 }

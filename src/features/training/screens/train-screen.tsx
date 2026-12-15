@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ActivityIndicator, Pressable, StyleSheet, View } from 'react-native';
+import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -8,19 +8,44 @@ import { ThemedView } from '@/components/themed-view';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spacing } from '@/constants/theme';
+import type { Exercise } from '@/domain/exercise';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ActiveWorkout } from '../components/active-workout';
 import { ExerciseLibrary } from '../components/exercise-library';
 import { RestTimer } from '../components/rest-timer';
 import { RoutinePicker } from '../components/routine-picker';
+import { WorkoutExercisePicker } from '../components/workout-exercise-picker';
 import { useWorkoutSession } from '../hooks/use-workout-session';
 
 export default function TrainScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
-  const { state, rest, start, logSet, adjustRest, skipRest, finish, reload } = useWorkoutSession();
+  const {
+    state,
+    rest,
+    start,
+    logSet,
+    adjustRest,
+    skipRest,
+    addSet,
+    removeSet,
+    addExercise,
+    removeExercise,
+    finish,
+    reload,
+  } = useWorkoutSession();
   const [tab, setTab] = useState<'routines' | 'exercises'>('routines');
+  const [isAddingExercise, setIsAddingExercise] = useState(false);
+  const closePicker = useCallback(() => setIsAddingExercise(false), []);
+
+  async function handlePickExercise(exercise: Exercise) {
+    setIsAddingExercise(false);
+    const error = await addExercise(exercise);
+    if (error) {
+      Alert.alert(t('train.editErrorTitle'), t(`train.editErrors.${error}`));
+    }
+  }
 
   function renderContent() {
     switch (state.status) {
@@ -59,6 +84,15 @@ export default function TrainScreen() {
           </View>
         );
       case 'active':
+        if (isAddingExercise) {
+          return (
+            <WorkoutExercisePicker
+              excludedIds={new Set(state.session.exercises.map((exercise) => exercise.exerciseId))}
+              onPick={(exercise) => void handlePickExercise(exercise)}
+              onClose={closePicker}
+            />
+          );
+        }
         return (
           <ActiveWorkout
             session={state.session}
@@ -73,6 +107,10 @@ export default function TrainScreen() {
               )
             }
             onLogSet={logSet}
+            onAddSet={addSet}
+            onRemoveSet={removeSet}
+            onRemoveExercise={removeExercise}
+            onAddExercise={() => setIsAddingExercise(true)}
             onFinish={() => void finish()}
           />
         );

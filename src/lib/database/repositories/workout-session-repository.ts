@@ -141,6 +141,7 @@ export async function saveSet(
        weight_kg, reps, rpe, completed_at, rest_seconds)
      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET
+       position = excluded.position,
        kind = excluded.kind,
        status = excluded.status,
        weight_kg = excluded.weight_kg,
@@ -161,7 +162,16 @@ export async function saveSet(
   );
 }
 
-/** Saves the whole session. Called when it starts and when it ends. */
+/** "?, ?, ?" with one placeholder per value, for an IN (…) list. */
+function placeholders(values: readonly unknown[]): string {
+  return values.map(() => '?').join(', ');
+}
+
+/**
+ * Saves the whole session in one transaction: its state, its exercises and their sets.
+ * Called when it starts, after every change to today's workout, and when it ends.
+ * Exercises and pending sets no longer in the session are deleted; logged sets never are.
+ */
 export async function saveSession(db: SQLiteDatabase, session: WorkoutSession): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
@@ -180,13 +190,24 @@ export async function saveSession(db: SQLiteDatabase, session: WorkoutSession): 
       session.status === 'completed' ? session.finishedAt : null,
       session.status === 'discarded' ? session.discardedAt : null,
     );
+
+    const exerciseIds = session.exercises.map((exercise) => exercise.id);
+    await db.runAsync(
+      `DELETE FROM session_exercises
+       WHERE session_id = ?
+         AND id NOT IN (${placeholders(exerciseIds)})
+         AND id NOT IN (SELECT session_exercise_id FROM workout_sets WHERE status = 'completed')`,
+      session.id,
+      ...exerciseIds,
+    );
+
     for (const exercise of session.exercises) {
       await db.runAsync(
         `INSERT INTO session_exercises (id, session_id, exercise_id, exercise_name_kind,
            exercise_name_value, position, target_reps_min, target_reps_max, target_rest_seconds,
            notes)
          VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-         ON CONFLICT (id) DO NOTHING`,
+         ON CONFLICT (id) DO UPDATE SET position = excluded.position`,
         exercise.id,
         session.id,
         exercise.exerciseId,
@@ -197,6 +218,14 @@ export async function saveSession(db: SQLiteDatabase, session: WorkoutSession): 
         exercise.targetRepsMax,
         exercise.targetRestSeconds,
         exercise.notes,
+      );
+
+      const setIds = exercise.sets.map((set) => set.id);
+      await db.runAsync(
+        `DELETE FROM workout_sets
+         WHERE session_exercise_id = ? AND status = 'pending' AND id NOT IN (${placeholders(setIds)})`,
+        exercise.id,
+        ...setIds,
       );
       for (const set of exercise.sets) {
         await saveSet(db, exercise.id, set);

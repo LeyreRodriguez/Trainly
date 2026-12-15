@@ -16,14 +16,22 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
 import { BottomTabInset, Spacing } from '@/constants/theme';
-import type { CompletedWorkoutSet, WorkoutSession, WorkoutSet } from '@/domain/workout-session';
+import { canRemoveSessionExercise } from '@/domain/session-editing';
+import type {
+  CompletedWorkoutSet,
+  SessionExercise,
+  SetKind,
+  WorkoutSession,
+  WorkoutSet,
+} from '@/domain/workout-session';
 import type { SetInput } from '@/domain/workout-session-rules';
 import { ExerciseThumbnail } from '@/features/exercises/components/exercise-thumbnail';
 import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
-import type { LogSetError } from '../hooks/use-workout-session';
+import type { EditWorkoutError, LogSetError } from '../hooks/use-workout-session';
 import { ExerciseNotes } from './exercise-notes';
+import { SessionExerciseEditor } from './session-exercise-editor';
 import { SessionHeader } from './session-header';
 import { setColumns, SetRow } from './set-row';
 
@@ -36,6 +44,11 @@ type ActiveWorkoutProps = {
     set: WorkoutSet,
     input: SetInput,
   ) => Promise<LogSetError | null>;
+  onAddSet: (sessionExerciseId: string, kind: SetKind) => Promise<EditWorkoutError | null>;
+  onRemoveSet: (sessionExerciseId: string, setId: string) => Promise<EditWorkoutError | null>;
+  onRemoveExercise: (sessionExerciseId: string) => Promise<EditWorkoutError | null>;
+  /** Opens the exercise picker. */
+  onAddExercise: () => void;
   onFinish: () => void;
 };
 
@@ -50,9 +63,52 @@ function findPreviousCompletedSet(sets: WorkoutSet[], index: number): CompletedW
   return null;
 }
 
-export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: ActiveWorkoutProps) {
+export function ActiveWorkout({
+  session,
+  restTimer,
+  onLogSet,
+  onAddSet,
+  onRemoveSet,
+  onRemoveExercise,
+  onAddExercise,
+  onFinish,
+}: ActiveWorkoutProps) {
   const { t } = useTranslation();
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
+  /** The exercise whose sets are being edited, if any. */
+  const [editingId, setEditingId] = useState<string | null>(null);
+
+  /** Shows why a change was refused. Returns true when there was no error. */
+  function handleEditResult(error: EditWorkoutError | null): boolean {
+    if (error) {
+      Alert.alert(t('train.editErrorTitle'), t(`train.editErrors.${error}`));
+    }
+    return error === null;
+  }
+
+  function confirmRemoveExercise(exercise: SessionExercise, exerciseName: string) {
+    const blocked = canRemoveSessionExercise(session, exercise);
+    if (blocked) {
+      handleEditResult(blocked);
+      return;
+    }
+    Alert.alert(
+      t('train.removeExerciseConfirmTitle', { name: exerciseName }),
+      t('train.removeExerciseConfirmMessage'),
+      [
+        { text: t('planning.cancel'), style: 'cancel' },
+        {
+          text: t('train.removeExercise'),
+          style: 'destructive',
+          onPress: async () => {
+            if (handleEditResult(await onRemoveExercise(exercise.id))) {
+              setEditingId(null);
+            }
+          },
+        },
+      ],
+    );
+  }
 
   function toggleCollapsed(sessionExerciseId: string) {
     LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
@@ -91,6 +147,7 @@ export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: Active
           const done = workingSets.filter((set) => set.status === 'completed').length;
           const exerciseName = formatExerciseName(exercise.exerciseName, t);
           const isCollapsed = collapsedIds.has(exercise.id);
+          const isEditing = editingId === exercise.id && !isCollapsed;
 
           return (
             <Card key={exercise.id} style={styles.card}>
@@ -128,7 +185,7 @@ export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: Active
                 <ExerciseNotes notes={exercise.notes} isCollapsed={isCollapsed} />
               )}
               {/* Hidden instead of unmounted, so values typed but not logged yet are kept. */}
-              <View style={[styles.sets, isCollapsed && styles.hidden]}>
+              <View style={[styles.sets, (isCollapsed || isEditing) && styles.hidden]}>
                 <View style={styles.tableHeader} importantForAccessibility="no-hide-descendants">
                   <ColumnTitle style={setColumns.set}>{t('set.setColumn')}</ColumnTitle>
                   <ColumnTitle style={setColumns.value}>{t('set.weightUnit')}</ColumnTitle>
@@ -153,10 +210,41 @@ export function ActiveWorkout({ session, restTimer, onLogSet, onFinish }: Active
                     />
                   );
                 })}
+
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={t('train.editSetsLabel', { name: exerciseName })}
+                  onPress={() => setEditingId(exercise.id)}
+                  style={styles.editButton}>
+                  <Icon name={Icons.pencil} size={16} color="textSecondary" />
+                  <ThemedText type="small" themeColor="textSecondary">
+                    {t('train.editSets')}
+                  </ThemedText>
+                </Pressable>
               </View>
+
+              {isEditing && (
+                <SessionExerciseEditor
+                  exercise={exercise}
+                  exerciseName={exerciseName}
+                  onAddSet={async (kind) => handleEditResult(await onAddSet(exercise.id, kind))}
+                  onRemoveSet={async (set) =>
+                    handleEditResult(await onRemoveSet(exercise.id, set.id))
+                  }
+                  onRemoveExercise={() => confirmRemoveExercise(exercise, exerciseName)}
+                  onDone={() => setEditingId(null)}
+                />
+              )}
             </Card>
           );
         })}
+
+        <Button
+          variant="outline"
+          label={t('train.addExercise')}
+          icon={<Icon name={Icons.plus} size={18} color="accent" />}
+          onPress={onAddExercise}
+        />
       </ScrollView>
 
       <View style={styles.footer}>
@@ -191,6 +279,13 @@ const styles = StyleSheet.create({
   hidden: { display: 'none' },
   exerciseTexts: { flex: 1, gap: 2 },
   tableHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
+  editButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    alignSelf: 'flex-start',
+    gap: Spacing.one,
+    minHeight: 44,
+  },
   columnTitle: { textAlign: 'center', textTransform: 'uppercase', fontSize: 12 },
   footer: {
     gap: Spacing.one,

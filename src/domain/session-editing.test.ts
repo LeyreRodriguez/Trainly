@@ -1,0 +1,195 @@
+import type { Exercise } from './exercise';
+import {
+  addSessionExercise,
+  addSessionSet,
+  removeSessionExercise,
+  removeSessionSet,
+} from './session-editing';
+import type { SessionExercise, WorkoutSession, WorkoutSet } from './workout-session';
+
+function createSequentialIds(): () => string {
+  let counter = 0;
+  return () => `new-${++counter}`;
+}
+
+function pending(id: string, kind: WorkoutSet['kind'], position: number): WorkoutSet {
+  return { id, position, kind, status: 'pending' };
+}
+
+const loggedWorkingSet: WorkoutSet = {
+  id: 'squat-w1',
+  position: 1,
+  kind: 'working',
+  status: 'completed',
+  weightKg: 100,
+  reps: 5,
+  rpe: 8,
+  completedAt: '2026-12-15T18:10:00.000Z',
+  restSeconds: null,
+};
+
+const squat: SessionExercise = {
+  id: 'session-squat',
+  exerciseId: 'catalog-back-squat',
+  exerciseName: { kind: 'catalog', translationKey: 'exercises.backSquat' },
+  position: 0,
+  targetRepsMin: 5,
+  targetRepsMax: 8,
+  targetRestSeconds: 150,
+  notes: null,
+  sets: [pending('squat-c1', 'warmup', 0), loggedWorkingSet, pending('squat-w2', 'working', 2)],
+};
+
+const hipThrust: SessionExercise = {
+  ...squat,
+  id: 'session-hip-thrust',
+  exerciseId: 'catalog-hip-thrust',
+  position: 1,
+  sets: [pending('hip-w1', 'working', 0)],
+};
+
+const session: WorkoutSession = {
+  id: 'session-1',
+  routineId: 'routine-1',
+  routineName: 'Pierna A',
+  status: 'inProgress',
+  startedAt: '2026-12-15T18:00:00.000Z',
+  exercises: [squat, hipThrust],
+};
+
+function setsOf(result: WorkoutSession, index = 0): [string, string, number][] {
+  return result.exercises[index].sets.map((set) => [set.id, set.kind, set.position]);
+}
+
+describe('addSessionSet', () => {
+  it('adds a working set at the end', () => {
+    const result = addSessionSet(session, 'session-squat', 'working', createSequentialIds());
+
+    expect(setsOf(result)).toEqual([
+      ['squat-c1', 'warmup', 0],
+      ['squat-w1', 'working', 1],
+      ['squat-w2', 'working', 2],
+      ['new-1', 'working', 3],
+    ]);
+    expect(result.exercises[0].sets[3].status).toBe('pending');
+  });
+
+  it('adds a warm-up after the other warm-ups, before the working sets', () => {
+    const result = addSessionSet(session, 'session-squat', 'warmup', createSequentialIds());
+
+    expect(setsOf(result)).toEqual([
+      ['squat-c1', 'warmup', 0],
+      ['new-1', 'warmup', 1],
+      ['squat-w1', 'working', 2],
+      ['squat-w2', 'working', 3],
+    ]);
+  });
+
+  it('stops at the same limit as the routine editor', () => {
+    const createId = createSequentialIds();
+    let result: WorkoutSession = session;
+    for (let index = 0; index < 12; index++) {
+      result = addSessionSet(result, 'session-hip-thrust', 'working', createId);
+    }
+
+    expect(result.exercises[1].sets).toHaveLength(10);
+  });
+
+  it('leaves the other exercises alone', () => {
+    const result = addSessionSet(session, 'session-squat', 'working', createSequentialIds());
+
+    expect(result.exercises[1]).toBe(hipThrust);
+  });
+});
+
+describe('removeSessionSet', () => {
+  it('removes a pending set and renumbers the rest', () => {
+    const result = removeSessionSet(session, 'session-squat', 'squat-c1');
+
+    expect(result.ok && setsOf(result.session)).toEqual([
+      ['squat-w1', 'working', 0],
+      ['squat-w2', 'working', 1],
+    ]);
+  });
+
+  it('never removes a logged set', () => {
+    expect(removeSessionSet(session, 'session-squat', 'squat-w1')).toEqual({
+      ok: false,
+      error: 'setCompleted',
+    });
+  });
+
+  it('keeps at least one working set', () => {
+    expect(removeSessionSet(session, 'session-hip-thrust', 'hip-w1')).toEqual({
+      ok: false,
+      error: 'lastWorkingSet',
+    });
+  });
+
+  it('reports a set that does not exist', () => {
+    expect(removeSessionSet(session, 'session-squat', 'missing')).toEqual({
+      ok: false,
+      error: 'notFound',
+    });
+  });
+});
+
+describe('addSessionExercise', () => {
+  const deadlift: Exercise = {
+    id: 'catalog-deadlift',
+    name: { kind: 'catalog', translationKey: 'exercises.deadlift' },
+    primaryMuscleGroup: 'hamstrings',
+    archivedAt: null,
+  };
+
+  it('adds the exercise at the end with default pending sets', () => {
+    const result = addSessionExercise(session, deadlift, createSequentialIds());
+    const added = result.exercises[2];
+
+    expect(added).toMatchObject({
+      exerciseId: 'catalog-deadlift',
+      exerciseName: deadlift.name,
+      position: 2,
+      targetRepsMin: 8,
+      targetRepsMax: 12,
+      targetRestSeconds: 90,
+      notes: null,
+    });
+    expect(added.sets.map((set) => [set.kind, set.status])).toEqual([
+      ['warmup', 'pending'],
+      ['working', 'pending'],
+      ['working', 'pending'],
+      ['working', 'pending'],
+    ]);
+  });
+});
+
+describe('removeSessionExercise', () => {
+  it('removes an exercise without logged sets and renumbers the rest', () => {
+    const reordered: WorkoutSession = {
+      ...session,
+      exercises: [hipThrust, { ...squat, position: 1, sets: [pending('s', 'working', 0)] }],
+    };
+    const result = removeSessionExercise(reordered, 'session-hip-thrust');
+
+    expect(
+      result.ok && result.session.exercises.map((exercise) => [exercise.id, exercise.position]),
+    ).toEqual([['session-squat', 0]]);
+  });
+
+  it('refuses to remove an exercise with logged sets', () => {
+    expect(removeSessionExercise(session, 'session-squat')).toEqual({
+      ok: false,
+      error: 'exerciseHasCompletedSets',
+    });
+  });
+
+  it('keeps at least one exercise', () => {
+    const single: WorkoutSession = { ...session, exercises: [hipThrust] };
+
+    expect(removeSessionExercise(single, 'session-hip-thrust')).toEqual({
+      ok: false,
+      error: 'lastExercise',
+    });
+  });
+});
