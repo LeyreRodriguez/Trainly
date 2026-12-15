@@ -41,6 +41,7 @@ import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import { RoutineExerciseEditor } from '../components/routine-exercise-editor';
+import { useConfirmDeleteRoutine } from '../hooks/use-confirm-delete-routine';
 
 type EditorError = RoutineValidationError | 'saveFailed';
 
@@ -61,6 +62,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
   const router = useRouter();
   const db = useSQLiteContext();
   const catalog = useExerciseCatalog();
+  const confirmDeleteRoutine = useConfirmDeleteRoutine();
 
   const [name, setName] = useState(() => routine?.name ?? '');
   const [exercises, setExercises] = useState<RoutineExerciseDraft[]>(() =>
@@ -135,21 +137,6 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
       setIsSaving(false);
       showError('saveFailed');
     }
-  }
-
-  function confirmDelete(routineToDelete: Routine) {
-    Alert.alert(
-      t('planning.deleteConfirmTitle', { name: routineToDelete.name }),
-      t('planning.deleteConfirmMessage'),
-      [
-        { text: t('planning.cancel'), style: 'cancel' },
-        {
-          text: t('planning.deleteRoutine'),
-          style: 'destructive',
-          onPress: () => void handleDelete(routineToDelete),
-        },
-      ],
-    );
   }
 
   async function handleDelete(routineToDelete: Routine) {
@@ -293,7 +280,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
           {routine && (
             <Pressable
               accessibilityRole="button"
-              onPress={() => confirmDelete(routine)}
+              onPress={() => confirmDeleteRoutine(routine, () => void handleDelete(routine))}
               style={styles.deleteButton}>
               <Icon name={Icons.trash} size={18} color="danger" />
               <ThemedText type="smallBold" themeColor="danger">

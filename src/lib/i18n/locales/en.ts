@@ -150,6 +150,7 @@ export const en: Translations = {
     routineNotFound: 'This routine no longer exists.',
     routineLoadError: "Couldn't load the routine.",
     deleteRoutine: 'Delete routine',
+    deleteRoutineNamed: 'Delete {{name}}',
     deleteConfirmTitle: 'Delete “{{name}}”?',
     deleteConfirmMessage:
       'It will disappear from your routines and planned workouts. Workouts you already did stay in your history.',

@@ -31,6 +31,7 @@ import {
 } from '@/domain/workout-session-rules';
 import { getExercisesByIds } from '@/lib/database/repositories/exercise-repository';
 import {
+  archiveRoutine,
   getRoutineById,
   listActiveRoutines,
   saveRoutine,
@@ -114,6 +115,18 @@ export function useWorkoutSession() {
     } finally {
       isBusyRef.current = false;
     }
+  }
+
+  /** Archives a routine from the list and reloads it. Returns false when it couldn't. */
+  async function deleteRoutine(routine: Routine): Promise<boolean> {
+    try {
+      await archiveRoutine(db, routine.id, nowIso());
+    } catch (error: unknown) {
+      console.error('Failed to delete routine', error);
+      return false;
+    }
+    await load();
+    return true;
   }
 
   // ---------- Rest timer ----------
@@ -323,6 +336,7 @@ export function useWorkoutSession() {
     state,
     rest,
     start,
+    deleteRoutine,
     logSet,
     adjustRest,
     skipRest: endRest,

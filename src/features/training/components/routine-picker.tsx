@@ -10,19 +10,24 @@ import { Icon, Icons } from '@/components/ui/icon';
 import { ListRow } from '@/components/ui/list-row';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import type { Routine } from '@/domain/routine';
-
 import { useRoutineCovers } from '@/features/exercises/hooks/use-routine-covers';
+import { useConfirmDeleteRoutine } from '@/features/planning/hooks/use-confirm-delete-routine';
 import { useTheme } from '@/hooks/use-theme';
+
 type RoutinePickerProps = {
   routines: Routine[];
   onStart: (routine: Routine) => void;
+  /** Called after the user confirms. */
+  onDelete: (routine: Routine) => void;
 };
 
-export function RoutinePicker({ routines, onStart }: RoutinePickerProps) {
+export function RoutinePicker({ routines, onStart, onDelete }: RoutinePickerProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
   const coverFor = useRoutineCovers();
+
+  const confirmDeleteRoutine = useConfirmDeleteRoutine();
 
   const createButton = (
     <Button
@@ -74,6 +79,16 @@ export function RoutinePicker({ routines, onStart }: RoutinePickerProps) {
               { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
             ]}>
             <Icon name={Icons.pencil} size={18} color="textSecondary" />
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('planning.deleteRoutineNamed', { name: item.name })}
+            onPress={() => confirmDeleteRoutine(item, () => onDelete(item))}
+            style={({ pressed }) => [
+              styles.editButton,
+              { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
+            ]}>
+            <Icon name={Icons.trash} size={18} color="danger" />
           </Pressable>
         </View>
       )}

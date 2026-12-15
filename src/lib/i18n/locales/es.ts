@@ -147,6 +147,7 @@ export const es = {
     routineNotFound: 'Esta rutina ya no existe.',
     routineLoadError: 'No se ha podido cargar la rutina.',
     deleteRoutine: 'Eliminar rutina',
+    deleteRoutineNamed: 'Eliminar {{name}}',
     deleteConfirmTitle: '¿Eliminar «{{name}}»?',
     deleteConfirmMessage:
       'Desaparecerá de tus rutinas y de los entrenos planificados. Los entrenos que ya hiciste se quedan en tu historial.',

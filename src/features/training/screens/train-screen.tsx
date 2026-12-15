@@ -10,6 +10,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spacing } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
+import type { Routine } from '@/domain/routine';
 import type { RoutineChanges } from '@/domain/routine-from-session';
 import { useTheme } from '@/hooks/use-theme';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
@@ -63,6 +64,7 @@ export default function TrainScreen() {
     state,
     rest,
     start,
+    deleteRoutine,
     logSet,
     adjustRest,
     skipRest,
@@ -83,6 +85,12 @@ export default function TrainScreen() {
     const error = await addExercise(exercise);
     if (error) {
       Alert.alert(t('train.editErrorTitle'), t(`train.editErrors.${error}`));
+    }
+  }
+
+  async function handleDeleteRoutine(routine: Routine) {
+    if (!(await deleteRoutine(routine))) {
+      Alert.alert(t('planning.deleteFailed'));
     }
   }
 
@@ -141,7 +149,11 @@ export default function TrainScreen() {
               onChange={setTab}
             />
             {tab === 'routines' ? (
-              <RoutinePicker routines={state.routines} onStart={(routine) => void start(routine)} />
+              <RoutinePicker
+                routines={state.routines}
+                onStart={(routine) => void start(routine)}
+                onDelete={(routine) => void handleDeleteRoutine(routine)}
+              />
             ) : (
               <ExerciseLibrary />
             )}
