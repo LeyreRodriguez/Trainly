@@ -43,4 +43,5 @@ export const Icons = {
   chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
   dumbbell: { ios: 'dumbbell.fill', android: 'fitness_center', web: 'fitness_center' },
+  pencil: { ios: 'pencil', android: 'edit', web: 'edit' },
 } as const satisfies Record<string, IconName>;

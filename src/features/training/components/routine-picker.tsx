@@ -1,6 +1,6 @@
 import { useRouter } from 'expo-router';
 import { useTranslation } from 'react-i18next';
-import { FlatList, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
@@ -8,11 +8,11 @@ import { CoverImage } from '@/components/ui/cover-image';
 import { routineCoverImages } from '@/components/ui/cover-images';
 import { Icon, Icons } from '@/components/ui/icon';
 import { ListRow } from '@/components/ui/list-row';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import type { Routine } from '@/domain/routine';
 
 import { useRoutineCovers } from '@/features/exercises/hooks/use-routine-covers';
-
+import { useTheme } from '@/hooks/use-theme';
 type RoutinePickerProps = {
   routines: Routine[];
   onStart: (routine: Routine) => void;
@@ -20,6 +20,7 @@ type RoutinePickerProps = {
 
 export function RoutinePicker({ routines, onStart }: RoutinePickerProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
   const router = useRouter();
   const coverFor = useRoutineCovers();
 
@@ -52,13 +53,29 @@ export function RoutinePicker({ routines, onStart }: RoutinePickerProps) {
       contentContainerStyle={styles.list}
       ListFooterComponent={createButton}
       renderItem={({ item }) => (
-        <ListRow
-          title={item.name}
-          subtitle={t('planning.exerciseCount', { count: item.exercises.length })}
-          leading={<CoverImage source={routineCoverImages[coverFor(item)]} />}
-          accessibilityLabel={`${t('train.start')} ${item.name}`}
-          onPress={() => onStart(item)}
-        />
+        <View style={styles.row}>
+          <View style={styles.rowMain}>
+            <ListRow
+              title={item.name}
+              subtitle={t('planning.exerciseCount', { count: item.exercises.length })}
+              leading={<CoverImage source={routineCoverImages[coverFor(item)]} />}
+              accessibilityLabel={`${t('train.start')} ${item.name}`}
+              onPress={() => onStart(item)}
+            />
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('planning.editRoutineNamed', { name: item.name })}
+            onPress={() =>
+              router.push({ pathname: '/planning/[routineId]', params: { routineId: item.id } })
+            }
+            style={({ pressed }) => [
+              styles.editButton,
+              { backgroundColor: pressed ? theme.backgroundSelected : theme.backgroundElement },
+            ]}>
+            <Icon name={Icons.pencil} size={18} color="textSecondary" />
+          </Pressable>
+        </View>
       )}
     />
   );
@@ -67,4 +84,12 @@ export function RoutinePicker({ routines, onStart }: RoutinePickerProps) {
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
   list: { gap: Spacing.two, paddingBottom: BottomTabInset + Spacing.four },
+  row: { flexDirection: 'row', alignItems: 'stretch', gap: Spacing.two },
+  rowMain: { flex: 1 },
+  editButton: {
+    width: 48,
+    borderRadius: Radius.large,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
 });

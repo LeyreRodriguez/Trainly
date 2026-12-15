@@ -20,7 +20,6 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { Stepper } from '@/components/ui/stepper';
 import { Radius, Spacing } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
 import { createId, nowIso } from '@/domain/ids';
@@ -37,6 +36,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { saveRoutine } from '@/lib/database/repositories/routine-repository';
 import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { RoutineExerciseEditor } from '../components/routine-exercise-editor';
 
 type EditorError = RoutineValidationError | 'saveFailed';
 
@@ -87,11 +87,10 @@ export default function NewRoutineScreen() {
     setExpandedId(exercise.id);
   }
 
-  function updateExercise(exerciseId: string, changes: Partial<RoutineExerciseDraft>) {
+  /** Puts the edited copy of an exercise in place of the old one. */
+  function replaceExercise(edited: RoutineExerciseDraft) {
     setExercises((current) =>
-      current.map((exercise) =>
-        exercise.exerciseId === exerciseId ? { ...exercise, ...changes } : exercise,
-      ),
+      current.map((exercise) => (exercise.exerciseId === edited.exerciseId ? edited : exercise)),
     );
   }
 
@@ -222,63 +221,12 @@ export default function NewRoutineScreen() {
                   </Pressable>
 
                   {isExpanded && (
-                    <View style={styles.details}>
-                      <Stepper
-                        label={t('planning.workingSets')}
-                        value={draft.workingSets}
-                        min={1}
-                        max={10}
-                        onChange={(workingSets) =>
-                          updateExercise(draft.exerciseId, { workingSets })
-                        }
-                      />
-                      <Stepper
-                        label={t('planning.warmupSets')}
-                        value={draft.warmupSets}
-                        min={0}
-                        max={5}
-                        onChange={(warmupSets) => updateExercise(draft.exerciseId, { warmupSets })}
-                      />
-                      <Stepper
-                        label={t('planning.repsMin')}
-                        value={draft.targetRepsMin}
-                        min={1}
-                        max={50}
-                        onChange={(targetRepsMin) =>
-                          updateExercise(draft.exerciseId, { targetRepsMin })
-                        }
-                      />
-                      <Stepper
-                        label={t('planning.repsMax')}
-                        value={draft.targetRepsMax}
-                        min={1}
-                        max={50}
-                        onChange={(targetRepsMax) =>
-                          updateExercise(draft.exerciseId, { targetRepsMax })
-                        }
-                      />
-                      <Stepper
-                        label={t('planning.rest')}
-                        value={draft.targetRestSeconds}
-                        min={0}
-                        max={600}
-                        step={15}
-                        formatValue={formatDuration}
-                        onChange={(targetRestSeconds) =>
-                          updateExercise(draft.exerciseId, { targetRestSeconds })
-                        }
-                      />
-                      <Pressable
-                        accessibilityRole="button"
-                        accessibilityLabel={t('planning.removeExercise', { name: label })}
-                        onPress={() => removeExercise(draft.exerciseId)}
-                        style={styles.removeButton}>
-                        <Icon name={Icons.trash} size={18} color="danger" />
-                        <ThemedText type="smallBold" themeColor="danger">
-                          {t('planning.remove')}
-                        </ThemedText>
-                      </Pressable>
-                    </View>
+                    <RoutineExerciseEditor
+                      draft={draft}
+                      exerciseName={label}
+                      onChange={replaceExercise}
+                      onRemove={() => removeExercise(draft.exerciseId)}
+                    />
                   )}
                 </Card>
               );
@@ -323,14 +271,6 @@ const styles = StyleSheet.create({
   exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
   index: { width: 16, textAlign: 'center' },
   exerciseTexts: { flex: 1, gap: 2 },
-  details: { gap: Spacing.two },
-  removeButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: Spacing.two,
-    minHeight: 44,
-  },
   addCircle: {
     width: 32,
     height: 32,
