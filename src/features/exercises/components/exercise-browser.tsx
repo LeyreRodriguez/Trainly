@@ -115,17 +115,18 @@ export function ExerciseBrowser({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, gap: Spacing.three },
+  // Small gap between search and chips; chips add their own space below, before the list.
+  container: { flex: 1, gap: Spacing.two },
   search: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: Spacing.two,
     minHeight: 48,
     borderRadius: Radius.pill,
-    paddingHorizontal: Spacing.three,
+    paddingHorizontal: Spacing.two,
   },
   searchInput: { flex: 1, fontSize: 16, minHeight: 48 },
   chipsScroll: { flexGrow: 0 },
-  chips: { gap: Spacing.two },
+  chips: { gap: Spacing.two, paddingBottom: Spacing.two },
   list: { gap: Spacing.two },
 });

@@ -6,6 +6,12 @@ import type { Exercise } from '@/domain/exercise';
 import { createId, nowIso } from '@/domain/ids';
 import type { Routine } from '@/domain/routine';
 import {
+  diffSessionAgainstRoutine,
+  type RoutineChanges,
+  sessionToRoutineDraft,
+} from '@/domain/routine-from-session';
+import { updateRoutine } from '@/domain/routine-rules';
+import {
   addSessionExercise,
   addSessionSet,
   removeSessionExercise,
@@ -24,7 +30,11 @@ import {
   startSessionFromRoutine,
 } from '@/domain/workout-session-rules';
 import { getExercisesByIds } from '@/lib/database/repositories/exercise-repository';
-import { listActiveRoutines } from '@/lib/database/repositories/routine-repository';
+import {
+  getRoutineById,
+  listActiveRoutines,
+  saveRoutine,
+} from '@/lib/database/repositories/routine-repository';
 import {
   getInProgressSession,
   saveSession,
@@ -40,6 +50,13 @@ export type WorkoutState =
 export type LogSetError = SetValidationError | 'saveFailed';
 
 export type EditWorkoutError = SessionEditError | 'saveFailed';
+
+/** A finished workout whose structure differs from its routine: the user can save it there. */
+export type RoutineUpdateOffer = {
+  routine: Routine;
+  session: WorkoutSession;
+  changes: RoutineChanges;
+};
 
 export type RestTimerState = {
   sessionExerciseId: string;
@@ -244,20 +261,61 @@ export function useWorkoutSession() {
 
   // ---------- Finish ----------
 
-  async function finish(): Promise<void> {
+  /**
+   * Finishes the workout. When today's structure differs from the routine (and the routine
+   * still exists), returns an offer to save those changes in it.
+   */
+  async function finish(): Promise<RoutineUpdateOffer | null> {
     if (state.status !== 'active' || isBusyRef.current) {
-      return;
+      return null;
     }
     isBusyRef.current = true;
     setRest(null);
+    const session = state.session;
     try {
-      await saveSession(db, finishSession(state.session, nowIso()));
+      await saveSession(db, finishSession(session, nowIso()));
       await load();
     } catch (error: unknown) {
       console.error('Failed to finish workout', error);
       setState({ status: 'error' });
+      return null;
     } finally {
       isBusyRef.current = false;
+    }
+    return findRoutineUpdate(session);
+  }
+
+  /** The workout is already saved: if this fails we simply don't ask. */
+  async function findRoutineUpdate(session: WorkoutSession): Promise<RoutineUpdateOffer | null> {
+    try {
+      const routine = await getRoutineById(db, session.routineId);
+      if (!routine || routine.archivedAt !== null) {
+        return null;
+      }
+      const changes = diffSessionAgainstRoutine(routine, session);
+      return changes ? { routine, session, changes } : null;
+    } catch (error: unknown) {
+      console.error('Failed to compare workout with routine', error);
+      return null;
+    }
+  }
+
+  /** Saves today's structure in the routine. Returns false when it couldn't. */
+  async function saveToRoutine({ routine, session }: RoutineUpdateOffer): Promise<boolean> {
+    const result = updateRoutine(routine, sessionToRoutineDraft(routine, session), {
+      createId,
+      now: nowIso,
+    });
+    if (!result.ok) {
+      console.error('Workout structure is not a valid routine', result.error);
+      return false;
+    }
+    try {
+      await saveRoutine(db, result.routine);
+      return true;
+    } catch (error: unknown) {
+      console.error('Failed to update routine', error);
+      return false;
     }
   }
 
@@ -273,6 +331,7 @@ export function useWorkoutSession() {
     addExercise,
     removeExercise,
     finish,
+    saveToRoutine,
     reload: load,
   };
 }

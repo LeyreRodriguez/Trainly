@@ -1,4 +1,5 @@
 import { useCallback, useState } from 'react';
+import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -9,14 +10,51 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
 import { Spacing } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
+import type { RoutineChanges } from '@/domain/routine-from-session';
 import { useTheme } from '@/hooks/use-theme';
+import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import { ActiveWorkout } from '../components/active-workout';
 import { ExerciseLibrary } from '../components/exercise-library';
 import { RestTimer } from '../components/rest-timer';
 import { RoutinePicker } from '../components/routine-picker';
 import { WorkoutExercisePicker } from '../components/workout-exercise-picker';
-import { useWorkoutSession } from '../hooks/use-workout-session';
+import { type RoutineUpdateOffer, useWorkoutSession } from '../hooks/use-workout-session';
+
+/** One line per change, e.g. "+1 ejercicio" or "Sentadilla: +2 series". */
+function describeRoutineChanges(changes: RoutineChanges, t: TFunction): string {
+  const lines: string[] = [];
+  if (changes.addedExercises > 0) {
+    lines.push(t('train.routineChanges.added', { count: changes.addedExercises }));
+  }
+  if (changes.removedExercises > 0) {
+    lines.push(t('train.routineChanges.removed', { count: changes.removedExercises }));
+  }
+  if (changes.reordered) {
+    lines.push(t('train.routineChanges.reordered'));
+  }
+  for (const change of changes.setChanges) {
+    const parts: string[] = [];
+    if (change.workingDelta !== 0) {
+      parts.push(
+        t('train.routineChanges.workingSets', {
+          count: Math.abs(change.workingDelta),
+          sign: change.workingDelta > 0 ? '+' : '−',
+        }),
+      );
+    }
+    if (change.warmupDelta !== 0) {
+      parts.push(
+        t('train.routineChanges.warmupSets', {
+          count: Math.abs(change.warmupDelta),
+          sign: change.warmupDelta > 0 ? '+' : '−',
+        }),
+      );
+    }
+    lines.push(`${formatExerciseName(change.exerciseName, t)}: ${parts.join(', ')}`);
+  }
+  return lines.join('\n');
+}
 
 export default function TrainScreen() {
   const { t } = useTranslation();
@@ -33,6 +71,7 @@ export default function TrainScreen() {
     addExercise,
     removeExercise,
     finish,
+    saveToRoutine,
     reload,
   } = useWorkoutSession();
   const [tab, setTab] = useState<'routines' | 'exercises'>('routines');
@@ -45,6 +84,31 @@ export default function TrainScreen() {
     if (error) {
       Alert.alert(t('train.editErrorTitle'), t(`train.editErrors.${error}`));
     }
+  }
+
+  async function handleFinish() {
+    const offer = await finish();
+    if (offer) {
+      askToSaveInRoutine(offer);
+    }
+  }
+
+  function askToSaveInRoutine(offer: RoutineUpdateOffer) {
+    Alert.alert(
+      t('train.saveToRoutineTitle', { name: offer.routine.name }),
+      describeRoutineChanges(offer.changes, t),
+      [
+        { text: t('train.onlyToday'), style: 'cancel' },
+        {
+          text: t('train.saveToRoutine'),
+          onPress: async () => {
+            if (!(await saveToRoutine(offer))) {
+              Alert.alert(t('train.saveToRoutineFailed'));
+            }
+          },
+        },
+      ],
+    );
   }
 
   function renderContent() {
@@ -111,7 +175,7 @@ export default function TrainScreen() {
             onRemoveSet={removeSet}
             onRemoveExercise={removeExercise}
             onAddExercise={() => setIsAddingExercise(true)}
-            onFinish={() => void finish()}
+            onFinish={() => void handleFinish()}
           />
         );
     }
