@@ -220,6 +220,10 @@ export const en: Translations = {
     cableWoodchopper: 'Cable woodchopper',
     mountainClimber: 'Mountain climber',
     farmersWalk: "Farmer's walk",
+    machineLatPulldown: 'Machine lat pulldown',
+    pronatedGripMachineRow: 'Seated machine row (overhand grip)',
+    horizontalLegPress: 'Horizontal leg press',
+    machineDeclineChestPress: 'Machine decline chest press',
   },
   calendar: {
     goToToday: 'Go to today',

@@ -262,6 +262,16 @@ INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group) VALUES
 ON CONFLICT (id) DO NOTHING;
 `;
 
+/** Machine variants missing from the catalog (the user's own routines use them). */
+const machineVariantsSeed = `
+INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group) VALUES
+  ('catalog-machine-lat-pulldown', 'catalog', 'exercises.machineLatPulldown', 'back'),
+  ('catalog-pronated-grip-machine-row', 'catalog', 'exercises.pronatedGripMachineRow', 'back'),
+  ('catalog-horizontal-leg-press', 'catalog', 'exercises.horizontalLegPress', 'quads'),
+  ('catalog-machine-decline-chest-press', 'catalog', 'exercises.machineDeclineChestPress', 'chest')
+ON CONFLICT (id) DO NOTHING;
+`;
+
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
 export const migrations: readonly string[] = [
   initialSchema,
@@ -269,6 +279,7 @@ export const migrations: readonly string[] = [
   plannedWorkoutsSchema,
   exerciseNotesSchema,
   exerciseCatalogExpansion,
+  machineVariantsSeed,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
