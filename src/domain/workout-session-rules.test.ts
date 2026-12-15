@@ -39,6 +39,7 @@ const legDay: Routine = {
       targetRepsMin: 6,
       targetRepsMax: 8,
       targetRestSeconds: 150,
+      notes: 'Superserie: 2 con un peso, 2 con el siguiente y 2 con tu máximo',
     },
   ],
 };
@@ -64,6 +65,14 @@ describe('startSessionFromRoutine', () => {
 
   it('throws when an exercise of the routine does not exist', () => {
     expect(() => startSessionFromRoutine(legDay, new Map(), dependencies)).toThrow();
+  });
+
+  it('copies the exercise notes into the session', () => {
+    const session = startSessionFromRoutine(legDay, new Map([[squat.id, squat]]), dependencies);
+
+    expect(session.exercises[0].notes).toBe(
+      'Superserie: 2 con un peso, 2 con el siguiente y 2 con tu máximo',
+    );
   });
 });
 

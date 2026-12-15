@@ -130,6 +130,7 @@ export const en: Translations = {
     repsMin: 'Reps min.',
     repsMax: 'Reps max.',
     rest: 'Rest',
+    errorTitle: "Can't save routine",
     errors: {
       emptyName: 'Give the routine a name.',
       noExercises: 'Add at least one exercise.',
@@ -137,6 +138,7 @@ export const en: Translations = {
       invalidReps: 'Maximum reps cannot be lower than minimum reps.',
       invalidRest: 'Check the rest time.',
       saveFailed: 'Failed to save the routine. Please try again.',
+      notesTooLong: 'Exercise details cannot exceed 500 characters.',
     },
   },
   common: {

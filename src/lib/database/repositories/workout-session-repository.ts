@@ -31,6 +31,7 @@ type SessionExerciseRow = {
   target_reps_min: number;
   target_reps_max: number;
   target_rest_seconds: number;
+  notes: string | null;
 };
 
 export type WorkoutSetRow = {
@@ -120,6 +121,7 @@ export async function getInProgressSession(db: SQLiteDatabase): Promise<WorkoutS
     targetRepsMin: exerciseRow.target_reps_min,
     targetRepsMax: exerciseRow.target_reps_max,
     targetRestSeconds: exerciseRow.target_rest_seconds,
+    notes: exerciseRow.notes,
     sets: setRows
       .filter((setRow) => setRow.session_exercise_id === exerciseRow.id)
       .map(toWorkoutSet),
@@ -181,8 +183,9 @@ export async function saveSession(db: SQLiteDatabase, session: WorkoutSession): 
     for (const exercise of session.exercises) {
       await db.runAsync(
         `INSERT INTO session_exercises (id, session_id, exercise_id, exercise_name_kind,
-           exercise_name_value, position, target_reps_min, target_reps_max, target_rest_seconds)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+           exercise_name_value, position, target_reps_min, target_reps_max, target_rest_seconds,
+           notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO NOTHING`,
         exercise.id,
         session.id,
@@ -193,6 +196,7 @@ export async function saveSession(db: SQLiteDatabase, session: WorkoutSession): 
         exercise.targetRepsMin,
         exercise.targetRepsMax,
         exercise.targetRestSeconds,
+        exercise.notes,
       );
       for (const set of exercise.sets) {
         await saveSet(db, exercise.id, set);

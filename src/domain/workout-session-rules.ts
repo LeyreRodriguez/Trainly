@@ -29,6 +29,7 @@ export function startSessionFromRoutine(
         targetRepsMin: routineExercise.targetRepsMin,
         targetRepsMax: routineExercise.targetRepsMax,
         targetRestSeconds: routineExercise.targetRestSeconds,
+        notes: routineExercise.notes,
         sets: createPendingSets(
           routineExercise.warmupSets,
           routineExercise.workingSets,

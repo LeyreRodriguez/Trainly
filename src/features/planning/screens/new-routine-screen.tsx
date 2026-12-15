@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   ActivityIndicator,
+  Alert,
   BackHandler,
   Pressable,
   ScrollView,
@@ -50,7 +51,6 @@ export default function NewRoutineScreen() {
   const [exercises, setExercises] = useState<RoutineExerciseDraft[]>([]);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
-  const [error, setError] = useState<EditorError | null>(null);
   const [isSaving, setIsSaving] = useState(false);
 
   const catalogExercises = catalog.status === 'success' ? catalog.exercises : [];
@@ -74,6 +74,10 @@ export default function NewRoutineScreen() {
     return exercise ? formatExerciseName(exercise.name, t) : exerciseId;
   }
 
+  function showError(error: EditorError) {
+    Alert.alert(t('planning.errorTitle'), t(`planning.errors.${error}`));
+  }
+
   function toggleExercise(exercise: Exercise) {
     if (addedIds.has(exercise.id)) {
       removeExercise(exercise.id);
@@ -81,7 +85,6 @@ export default function NewRoutineScreen() {
     }
     setExercises((current) => [...current, { exerciseId: exercise.id, ...defaultRoutineExercise }]);
     setExpandedId(exercise.id);
-    setError(null);
   }
 
   function updateExercise(exerciseId: string, changes: Partial<RoutineExerciseDraft>) {
@@ -100,7 +103,7 @@ export default function NewRoutineScreen() {
   async function handleSave() {
     const result = createRoutine({ name, exercises }, { createId, now: nowIso });
     if (!result.ok) {
-      setError(result.error);
+      showError(result.error);
       return;
     }
     setIsSaving(true);
@@ -109,8 +112,8 @@ export default function NewRoutineScreen() {
       router.back();
     } catch (saveError: unknown) {
       console.error('Failed to save routine', saveError);
-      setError('saveFailed');
       setIsSaving(false);
+      showError('saveFailed');
     }
   }
 
@@ -289,12 +292,6 @@ export default function NewRoutineScreen() {
               onPress={() => setIsPicking(true)}
             />
           </View>
-
-          {error && (
-            <ThemedText type="small" themeColor="danger" accessibilityRole="alert">
-              {t(`planning.errors.${error}`)}
-            </ThemedText>
-          )}
         </ScrollView>
 
         <View style={styles.footer}>

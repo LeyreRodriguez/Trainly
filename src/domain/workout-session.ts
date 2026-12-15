@@ -32,6 +32,8 @@ export type SessionExercise = {
   targetRepsMin: number;
   targetRepsMax: number;
   targetRestSeconds: number;
+  /** Snapshot of the routine exercise details when the session started. */
+  notes: string | null;
   sets: WorkoutSet[];
 };
 

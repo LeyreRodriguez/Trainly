@@ -128,6 +128,7 @@ export const es = {
     repsMin: 'Reps mín.',
     repsMax: 'Reps máx.',
     rest: 'Descanso',
+    errorTitle: 'No se puede guardar la rutina',
     errors: {
       emptyName: 'Ponle un nombre a la rutina.',
       noExercises: 'Añade al menos un ejercicio.',
@@ -135,6 +136,7 @@ export const es = {
       invalidReps: 'Las repeticiones máximas no pueden ser menores que las mínimas.',
       invalidRest: 'Revisa el tiempo de descanso.',
       saveFailed: 'No se ha podido guardar la rutina. Inténtalo de nuevo.',
+      notesTooLong: 'Los detalles de un ejercicio no pueden superar los 500 caracteres.',
     },
   },
   common: {

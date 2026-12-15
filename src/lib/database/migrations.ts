@@ -101,8 +101,18 @@ CREATE TABLE planned_workouts (
 CREATE INDEX idx_planned_workouts_date ON planned_workouts (scheduled_date);
 `;
 
+const exerciseNotesSchema = `
+ALTER TABLE routine_exercises ADD COLUMN notes TEXT CHECK (notes IS NULL OR length(notes) <= 500);
+ALTER TABLE session_exercises ADD COLUMN notes TEXT;
+`;
+
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
-const migrations: readonly string[] = [initialSchema, exerciseCatalogSeed, plannedWorkoutsSchema];
+const migrations: readonly string[] = [
+  initialSchema,
+  exerciseCatalogSeed,
+  plannedWorkoutsSchema,
+  exerciseNotesSchema,
+];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {
   await db.execAsync('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON;');

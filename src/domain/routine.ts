@@ -10,6 +10,8 @@ export type RoutineExercise = {
   targetRepsMax: number;
   /** Planned rest between sets, in seconds. */
   targetRestSeconds: number;
+  /** Free-text details (superset, tempo, technique…). Null when there are none. */
+  notes: string | null;
 };
 
 export type Routine = {
