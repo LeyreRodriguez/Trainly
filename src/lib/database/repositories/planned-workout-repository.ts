@@ -21,16 +21,18 @@ type CalendarSessionRow = {
   exercise_count: number;
 };
 
-/** Planned workouts between two local days, both included. */
+/** Planned workouts between two local days, both included. Skips archived routines. */
 export async function listPlannedWorkouts(
   db: SQLiteDatabase,
   fromDate: LocalDate,
   toDate: LocalDate,
 ): Promise<PlannedWorkout[]> {
   const rows = await db.getAllAsync<PlannedWorkoutRow>(
-    `SELECT * FROM planned_workouts
-     WHERE scheduled_date BETWEEN ? AND ?
-     ORDER BY scheduled_date, created_at`,
+    `SELECT planned_workouts.* FROM planned_workouts
+     JOIN routines ON routines.id = planned_workouts.routine_id
+     WHERE routines.archived_at IS NULL
+       AND planned_workouts.scheduled_date BETWEEN ? AND ?
+     ORDER BY planned_workouts.scheduled_date, planned_workouts.created_at`,
     fromDate,
     toDate,
   );

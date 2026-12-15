@@ -1,8 +1,9 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import type { Id, IsoDateTime } from '@/domain/ids';
 import type { Routine, RoutineExercise } from '@/domain/routine';
 
-type RoutineRow = {
+export type RoutineRow = {
   id: string;
   name: string;
   created_at: string;
@@ -10,7 +11,7 @@ type RoutineRow = {
   archived_at: string | null;
 };
 
-type RoutineExerciseRow = {
+export type RoutineExerciseRow = {
   id: string;
   routine_id: string;
   exercise_id: string;
@@ -37,11 +38,14 @@ function toRoutineExercise(row: RoutineExerciseRow): RoutineExercise {
   };
 }
 
-function toRoutine(row: RoutineRow, exerciseRows: RoutineExerciseRow[]): Routine {
+/** Builds a routine from its row and its exercise rows, ordered by position. */
+export function toRoutine(row: RoutineRow, exerciseRows: RoutineExerciseRow[]): Routine {
   return {
     id: row.id,
     name: row.name,
-    exercises: exerciseRows.map(toRoutineExercise),
+    exercises: [...exerciseRows]
+      .sort((first, second) => first.position - second.position)
+      .map(toRoutineExercise),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
     archivedAt: row.archived_at,
@@ -66,6 +70,24 @@ export async function listActiveRoutines(db: SQLiteDatabase): Promise<Routine[]>
   );
 }
 
+/** The routine with that id, archived or not. Null when it doesn't exist. */
+export async function getRoutineById(db: SQLiteDatabase, id: Id): Promise<Routine | null> {
+  const routineRow = await db.getFirstAsync<RoutineRow>('SELECT * FROM routines WHERE id = ?', id);
+  if (!routineRow) {
+    return null;
+  }
+  const exerciseRows = await db.getAllAsync<RoutineExerciseRow>(
+    'SELECT * FROM routine_exercises WHERE routine_id = ? ORDER BY position',
+    id,
+  );
+  return toRoutine(routineRow, exerciseRows);
+}
+
+/**
+ * Creates or updates a routine with all its exercises, in one transaction.
+ * Its exercises are replaced as a whole: nothing references routine_exercises, and past
+ * workouts keep their own copy of every exercise, so the history is never affected.
+ */
 export async function saveRoutine(db: SQLiteDatabase, routine: Routine): Promise<void> {
   await db.withTransactionAsync(async () => {
     await db.runAsync(
@@ -100,4 +122,17 @@ export async function saveRoutine(db: SQLiteDatabase, routine: Routine): Promise
       );
     }
   });
+}
+
+/**
+ * "Deletes" a routine without losing anything: it disappears from lists and plans,
+ * but the workouts already done with it stay in the history.
+ */
+export async function archiveRoutine(db: SQLiteDatabase, id: Id, now: IsoDateTime): Promise<void> {
+  await db.runAsync(
+    'UPDATE routines SET archived_at = ?, updated_at = ? WHERE id = ? AND archived_at IS NULL',
+    now,
+    now,
+    id,
+  );
 }
