@@ -1,4 +1,4 @@
-import type { ExerciseName } from './exercise';
+import type { ExerciseName, ExerciseTracking } from './exercise';
 import type { Id, IsoDateTime } from './ids';
 import type { Rpe } from './rpe';
 
@@ -10,18 +10,37 @@ type WorkoutSetBase = {
   kind: SetKind;
 };
 
+type CompletedSetBase = WorkoutSetBase & {
+  status: 'completed';
+  completedAt: IsoDateTime;
+  /** Actual rest taken after this set, measured by the timer. */
+  restSeconds: number | null;
+};
+
+/** A logged set of a weight × reps exercise. */
+export type CompletedWorkoutSet = CompletedSetBase & {
+  /** Load in kg. For bodyweight exercises, the added weight (0 = bodyweight only). */
+  weightKg: number;
+  reps: number;
+  rpe: Rpe | null;
+};
+
+/** A logged set of a duration exercise (cardio). */
+export type CompletedDurationSet = CompletedSetBase & {
+  durationSeconds: number;
+};
+
 export type WorkoutSet =
-  | (WorkoutSetBase & { status: 'pending' })
-  | (WorkoutSetBase & {
-      status: 'completed';
-      /** Load in kg. For bodyweight exercises, the added weight (0 = bodyweight only). */
-      weightKg: number;
-      reps: number;
-      rpe: Rpe | null;
-      completedAt: IsoDateTime;
-      /** Actual rest taken after this set, measured by the timer. */
-      restSeconds: number | null;
-    });
+  (WorkoutSetBase & { status: 'pending' }) | CompletedWorkoutSet | CompletedDurationSet;
+
+/** A completed weight × reps set (the only kind that counts for volume and strength). */
+export function isWeightSet(set: WorkoutSet): set is CompletedWorkoutSet {
+  return set.status === 'completed' && !('durationSeconds' in set);
+}
+
+export function isDurationSet(set: WorkoutSet): set is CompletedDurationSet {
+  return set.status === 'completed' && 'durationSeconds' in set;
+}
 
 export type SessionExercise = {
   id: Id;
@@ -32,6 +51,10 @@ export type SessionExercise = {
   targetRepsMin: number;
   targetRepsMax: number;
   targetRestSeconds: number;
+  /** Snapshot of how the exercise is logged. */
+  tracking: ExerciseTracking;
+  /** Planned time per set for duration exercises; null otherwise. */
+  targetDurationSeconds: number | null;
   /** Snapshot of the routine exercise details when the session started. */
   notes: string | null;
   sets: WorkoutSet[];
@@ -50,5 +73,3 @@ export type WorkoutSession =
   | (WorkoutSessionBase & { status: 'inProgress' })
   | (WorkoutSessionBase & { status: 'completed'; finishedAt: IsoDateTime })
   | (WorkoutSessionBase & { status: 'discarded'; discardedAt: IsoDateTime });
-
-export type CompletedWorkoutSet = Extract<WorkoutSet, { status: 'completed' }>;

@@ -18,6 +18,7 @@ const squatRow: RoutineExerciseRow = {
   target_reps_min: 6,
   target_reps_max: 8,
   target_rest_seconds: 150,
+  target_duration_seconds: null,
   notes: 'Superserie: 2 con un peso, 2 con el siguiente y 2 con tu máximo',
 };
 
@@ -47,6 +48,7 @@ describe('toRoutine', () => {
           targetRepsMin: 6,
           targetRepsMax: 8,
           targetRestSeconds: 150,
+          targetDurationSeconds: null,
           notes: 'Superserie: 2 con un peso, 2 con el siguiente y 2 con tu máximo',
         },
       ],

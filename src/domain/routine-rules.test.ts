@@ -3,6 +3,7 @@ import {
   createRoutine,
   defaultRoutineExercise,
   maxExerciseNotesLength,
+  newExerciseDraft,
   routineToDraft,
   updateRoutine,
   type RoutineDraft,
@@ -45,6 +46,7 @@ const savedRoutine: Routine = {
       targetRepsMin: 6,
       targetRepsMax: 8,
       targetRestSeconds: 150,
+      targetDurationSeconds: null,
       notes: 'Superserie: 2 con un peso, 2 con el siguiente y 2 con tu máximo',
     },
     {
@@ -56,6 +58,7 @@ const savedRoutine: Routine = {
       targetRepsMin: 10,
       targetRepsMax: 12,
       targetRestSeconds: 90,
+      targetDurationSeconds: null,
       notes: null,
     },
   ],
@@ -260,5 +263,53 @@ describe('updateRoutine', () => {
     );
 
     expect(savedRoutine).toEqual(before);
+  });
+});
+
+describe('cardio (duration) exercises', () => {
+  const treadmill = {
+    id: 'catalog-incline-treadmill-walk',
+    name: { kind: 'catalog' as const, translationKey: 'exercises.inclineTreadmillWalk' },
+    primaryMuscleGroup: 'cardio' as const,
+    tracking: 'duration' as const,
+    archivedAt: null,
+  };
+
+  function cardioDraft(changes: object = {}): RoutineDraft {
+    return { name: 'Cardio', exercises: [{ ...newExerciseDraft(treadmill), ...changes }] };
+  }
+
+  it('starts with one 20-minute set and no warm-ups', () => {
+    expect(newExerciseDraft(treadmill)).toMatchObject({
+      exerciseId: treadmill.id,
+      warmupSets: 0,
+      workingSets: 1,
+      targetDurationSeconds: 1200,
+    });
+  });
+
+  it('starts a weight exercise with no duration', () => {
+    const squat = { ...treadmill, id: 'squat', tracking: 'weightReps' as const };
+    expect(newExerciseDraft(squat).targetDurationSeconds).toBeNull();
+  });
+
+  it('keeps the planned duration when saving', () => {
+    const result = createRoutine(
+      cardioDraft({ targetDurationSeconds: 27 * 60 }),
+      createDependencies(),
+    );
+    expect(result.ok && result.routine.exercises[0].targetDurationSeconds).toBe(1620);
+  });
+
+  it.each([
+    ['under a minute', { targetDurationSeconds: 30 }],
+    ['over 3 hours', { targetDurationSeconds: 181 * 60 }],
+    ['not whole seconds', { targetDurationSeconds: 90.5 }],
+    ['with warm-up sets', { warmupSets: 1 }],
+  ])('rejects a duration %s', (_, changes) => {
+    expect(createRoutine(cardioDraft(changes), createDependencies())).toEqual({
+      ok: false,
+      error: 'invalidDuration',
+    });
   });
 });

@@ -1,14 +1,19 @@
 import type { ExerciseName } from './exercise';
 import type { Id, IsoDateTime } from './ids';
 import { startOfWeek } from './training-summary';
-import type { CompletedWorkoutSet, SessionExercise, WorkoutSession } from './workout-session';
+import {
+  type CompletedWorkoutSet,
+  isWeightSet,
+  type SessionExercise,
+  type WorkoutSession,
+} from './workout-session';
 
 export type CompletedSession = Extract<WorkoutSession, { status: 'completed' }>;
 
 /** Completed working sets of an exercise (warm-ups never count for progress). */
 function workingSets(exercise: SessionExercise): CompletedWorkoutSet[] {
   return exercise.sets.filter(
-    (set): set is CompletedWorkoutSet => set.status === 'completed' && set.kind === 'working',
+    (set): set is CompletedWorkoutSet => isWeightSet(set) && set.kind === 'working',
   );
 }
 

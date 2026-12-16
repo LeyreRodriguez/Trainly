@@ -10,7 +10,11 @@ export type MuscleGroup =
   | 'hamstrings'
   | 'glutes'
   | 'calves'
-  | 'core';
+  | 'core'
+  | 'cardio';
+
+/** How an exercise is logged: load and reps, or only time (treadmill, bike…). */
+export type ExerciseTracking = 'weightReps' | 'duration';
 
 export type ExerciseName =
   { kind: 'catalog'; translationKey: string } | { kind: 'custom'; value: string };
@@ -19,6 +23,7 @@ export type Exercise = {
   id: Id;
   name: ExerciseName;
   primaryMuscleGroup: MuscleGroup;
+  tracking: ExerciseTracking;
   /** Archived instead of deleted, so past workouts keep their reference. */
   archivedAt: IsoDateTime | null;
 };

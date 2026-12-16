@@ -22,6 +22,7 @@ const routine: Routine = {
       targetRepsMin: 5,
       targetRepsMax: 8,
       targetRestSeconds: 150,
+      targetDurationSeconds: null,
       notes: 'Pausa abajo',
     },
     {
@@ -33,6 +34,7 @@ const routine: Routine = {
       targetRepsMin: 10,
       targetRepsMax: 12,
       targetRestSeconds: 90,
+      targetDurationSeconds: null,
       notes: null,
     },
   ],
@@ -43,6 +45,7 @@ function catalogExercise(id: string): Exercise {
     id,
     name: { kind: 'catalog', translationKey: `exercises.${id}` },
     primaryMuscleGroup: 'quads',
+    tracking: 'weightReps',
     archivedAt: null,
   };
 }
@@ -78,6 +81,8 @@ const deadlift: SessionExercise = {
   targetRepsMin: 8,
   targetRepsMax: 12,
   targetRestSeconds: 90,
+  tracking: 'weightReps',
+  targetDurationSeconds: null,
   notes: null,
   sets: [{ id: 'deadlift-1', position: 0, kind: 'working', status: 'pending' }],
 };
@@ -150,6 +155,7 @@ describe('sessionToRoutineDraft', () => {
           targetRepsMin: 5,
           targetRepsMax: 8,
           targetRestSeconds: 150,
+          targetDurationSeconds: null,
           notes: 'Pausa abajo',
         },
         {
@@ -159,6 +165,7 @@ describe('sessionToRoutineDraft', () => {
           targetRepsMin: 8,
           targetRepsMax: 12,
           targetRestSeconds: 90,
+          targetDurationSeconds: null,
           notes: '',
         },
       ],

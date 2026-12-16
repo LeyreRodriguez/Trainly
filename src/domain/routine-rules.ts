@@ -1,8 +1,13 @@
+import type { Exercise } from './exercise';
 import type { Id, IsoDateTime } from './ids';
 import type { Routine, RoutineExercise } from './routine';
 
 /** Longest exercise details text allowed, in characters. */
 export const maxExerciseNotesLength = 500;
+
+/** Limits for the planned time of a cardio set. */
+export const minTargetDurationSeconds = 60;
+export const maxTargetDurationSeconds = 180 * 60;
 
 export type RoutineExerciseDraft = {
   /** Set when the exercise already exists in the routine being edited. */
@@ -13,6 +18,8 @@ export type RoutineExerciseDraft = {
   targetRepsMin: number;
   targetRepsMax: number;
   targetRestSeconds: number;
+  /** Planned time per set for duration exercises; null for weight × reps ones. */
+  targetDurationSeconds: number | null;
   /** Text exactly as typed in the editor. Can be empty. */
   notes: string;
 };
@@ -28,11 +35,35 @@ export const defaultRoutineExercise: Omit<RoutineExerciseDraft, 'id' | 'exercise
   targetRepsMin: 8,
   targetRepsMax: 12,
   targetRestSeconds: 90,
+  targetDurationSeconds: null,
   notes: '',
 };
 
+/** Cardio: one 20-minute set, no warm-ups and no rest. */
+export const defaultDurationExercise: Omit<RoutineExerciseDraft, 'id' | 'exerciseId'> = {
+  ...defaultRoutineExercise,
+  warmupSets: 0,
+  workingSets: 1,
+  targetRestSeconds: 0,
+  targetDurationSeconds: 20 * 60,
+};
+
+/** The draft an exercise gets when it's added to a routine, depending on how it's logged. */
+export function newExerciseDraft(exercise: Exercise): RoutineExerciseDraft {
+  return {
+    exerciseId: exercise.id,
+    ...(exercise.tracking === 'duration' ? defaultDurationExercise : defaultRoutineExercise),
+  };
+}
+
 export type RoutineValidationError =
-  'emptyName' | 'noExercises' | 'invalidSets' | 'invalidReps' | 'invalidRest' | 'notesTooLong';
+  | 'emptyName'
+  | 'noExercises'
+  | 'invalidSets'
+  | 'invalidReps'
+  | 'invalidRest'
+  | 'invalidDuration'
+  | 'notesTooLong';
 
 export type RoutineResult =
   { ok: true; routine: Routine } | { ok: false; error: RoutineValidationError };
@@ -58,6 +89,16 @@ function validateExercise(exercise: RoutineExerciseDraft): RoutineValidationErro
   }
   if (!Number.isInteger(targetRestSeconds) || targetRestSeconds < 0) {
     return 'invalidRest';
+  }
+  const { targetDurationSeconds } = exercise;
+  if (
+    targetDurationSeconds !== null &&
+    (!Number.isInteger(targetDurationSeconds) ||
+      targetDurationSeconds < minTargetDurationSeconds ||
+      targetDurationSeconds > maxTargetDurationSeconds ||
+      warmupSets > 0)
+  ) {
+    return 'invalidDuration';
   }
   if (exercise.notes.trim().length > maxExerciseNotesLength) {
     return 'notesTooLong';
@@ -159,6 +200,7 @@ export function routineToDraft(routine: Routine): RoutineDraft {
         targetRepsMin: exercise.targetRepsMin,
         targetRepsMax: exercise.targetRepsMax,
         targetRestSeconds: exercise.targetRestSeconds,
+        targetDurationSeconds: exercise.targetDurationSeconds,
         notes: exercise.notes ?? '',
       })),
   };

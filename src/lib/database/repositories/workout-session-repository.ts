@@ -1,6 +1,6 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { ExerciseName } from '@/domain/exercise';
+import type { ExerciseName, ExerciseTracking } from '@/domain/exercise';
 import { isRpe } from '@/domain/rpe';
 import type {
   SessionExercise,
@@ -8,6 +8,7 @@ import type {
   WorkoutSession,
   WorkoutSet,
 } from '@/domain/workout-session';
+import { isDurationSet, isWeightSet } from '@/domain/workout-session';
 
 import { exerciseNameValue, toExerciseName } from './exercise-repository';
 
@@ -31,6 +32,8 @@ type SessionExerciseRow = {
   target_reps_min: number;
   target_reps_max: number;
   target_rest_seconds: number;
+  tracking: ExerciseTracking;
+  target_duration_seconds: number | null;
   notes: string | null;
 };
 
@@ -45,6 +48,7 @@ export type WorkoutSetRow = {
   rpe: number | null;
   completed_at: string | null;
   rest_seconds: number | null;
+  duration_seconds: number | null;
 };
 
 export function toWorkoutSet(row: WorkoutSetRow): WorkoutSet {
@@ -53,6 +57,15 @@ export function toWorkoutSet(row: WorkoutSetRow): WorkoutSet {
     return { ...base, status: 'pending' };
   }
   const { weight_kg: weightKg, reps, rpe, completed_at: completedAt } = row;
+  if (completedAt !== null && row.duration_seconds !== null) {
+    return {
+      ...base,
+      status: 'completed',
+      durationSeconds: row.duration_seconds,
+      completedAt,
+      restSeconds: row.rest_seconds,
+    };
+  }
   if (weightKg === null || reps === null || completedAt === null) {
     throw new Error(`Completed set ${row.id} is missing required values`);
   }
@@ -116,6 +129,8 @@ function toSessionExercises(
     targetRepsMin: exerciseRow.target_reps_min,
     targetRepsMax: exerciseRow.target_reps_max,
     targetRestSeconds: exerciseRow.target_rest_seconds,
+    tracking: exerciseRow.tracking,
+    targetDurationSeconds: exerciseRow.target_duration_seconds,
     notes: exerciseRow.notes,
     sets: setRows
       .filter((setRow) => setRow.session_exercise_id === exerciseRow.id)
@@ -196,10 +211,11 @@ export async function saveSet(
   set: WorkoutSet,
 ): Promise<void> {
   const completed = set.status === 'completed' ? set : null;
+  const weightSet = isWeightSet(set) ? set : null;
   await db.runAsync(
     `INSERT INTO workout_sets (id, session_exercise_id, position, kind, status,
-       weight_kg, reps, rpe, completed_at, rest_seconds)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+       weight_kg, reps, rpe, completed_at, rest_seconds, duration_seconds)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
      ON CONFLICT (id) DO UPDATE SET
        position = excluded.position,
        kind = excluded.kind,
@@ -208,17 +224,19 @@ export async function saveSet(
        reps = excluded.reps,
        rpe = excluded.rpe,
        completed_at = excluded.completed_at,
-       rest_seconds = excluded.rest_seconds`,
+       rest_seconds = excluded.rest_seconds,
+       duration_seconds = excluded.duration_seconds`,
     set.id,
     sessionExerciseId,
     set.position,
     set.kind,
     set.status,
-    completed?.weightKg ?? null,
-    completed?.reps ?? null,
-    completed?.rpe ?? null,
+    weightSet?.weightKg ?? null,
+    weightSet?.reps ?? null,
+    weightSet?.rpe ?? null,
     completed?.completedAt ?? null,
     completed?.restSeconds ?? null,
+    isDurationSet(set) ? set.durationSeconds : null,
   );
 }
 
@@ -265,8 +283,8 @@ export async function saveSession(db: SQLiteDatabase, session: WorkoutSession): 
       await db.runAsync(
         `INSERT INTO session_exercises (id, session_id, exercise_id, exercise_name_kind,
            exercise_name_value, position, target_reps_min, target_reps_max, target_rest_seconds,
-           notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           tracking, target_duration_seconds, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
          ON CONFLICT (id) DO UPDATE SET position = excluded.position`,
         exercise.id,
         session.id,
@@ -277,6 +295,8 @@ export async function saveSession(db: SQLiteDatabase, session: WorkoutSession): 
         exercise.targetRepsMin,
         exercise.targetRepsMax,
         exercise.targetRestSeconds,
+        exercise.tracking,
+        exercise.targetDurationSeconds,
         exercise.notes,
       );
 

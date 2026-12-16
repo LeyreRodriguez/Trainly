@@ -1,12 +1,13 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Exercise, ExerciseName, MuscleGroup } from '@/domain/exercise';
+import type { Exercise, ExerciseName, ExerciseTracking, MuscleGroup } from '@/domain/exercise';
 
 type ExerciseRow = {
   id: string;
   name_kind: ExerciseName['kind'];
   name_value: string;
   primary_muscle_group: MuscleGroup;
+  tracking: ExerciseTracking;
   archived_at: string | null;
 };
 
@@ -23,6 +24,7 @@ function toExercise(row: ExerciseRow): Exercise {
     id: row.id,
     name: toExerciseName(row.name_kind, row.name_value),
     primaryMuscleGroup: row.primary_muscle_group,
+    tracking: row.tracking,
     archivedAt: row.archived_at,
   };
 }

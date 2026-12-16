@@ -17,12 +17,13 @@ import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { canRemoveSessionExercise } from '@/domain/session-editing';
-import type {
-  CompletedWorkoutSet,
-  SessionExercise,
-  SetKind,
-  WorkoutSession,
-  WorkoutSet,
+import {
+  type CompletedWorkoutSet,
+  isWeightSet,
+  type SessionExercise,
+  type SetKind,
+  type WorkoutSession,
+  type WorkoutSet,
 } from '@/domain/workout-session';
 import type { SetInput } from '@/domain/workout-session-rules';
 import { ExerciseThumbnail } from '@/features/exercises/components/exercise-thumbnail';
@@ -30,6 +31,7 @@ import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import type { EditWorkoutError, LogSetError } from '../hooks/use-workout-session';
+import { DurationSetRow } from './duration-set-row';
 import { ExerciseNotes } from './exercise-notes';
 import { SessionExerciseEditor } from './session-exercise-editor';
 import { SessionHeader } from './session-header';
@@ -44,19 +46,25 @@ type ActiveWorkoutProps = {
     set: WorkoutSet,
     input: SetInput,
   ) => Promise<LogSetError | null>;
+  onLogDuration: (
+    sessionExerciseId: string,
+    set: WorkoutSet,
+    minutes: number,
+  ) => Promise<LogSetError | null>;
   onAddSet: (sessionExerciseId: string, kind: SetKind) => Promise<EditWorkoutError | null>;
   onRemoveSet: (sessionExerciseId: string, setId: string) => Promise<EditWorkoutError | null>;
   onRemoveExercise: (sessionExerciseId: string) => Promise<EditWorkoutError | null>;
   /** Opens the exercise picker. */
   onAddExercise: () => void;
   onFinish: () => void;
+  onDiscard: () => void;
 };
 
 /** Last completed set of the same kind before the given position, used to prefill values. */
 function findPreviousCompletedSet(sets: WorkoutSet[], index: number): CompletedWorkoutSet | null {
   for (let previous = index - 1; previous >= 0; previous--) {
     const candidate = sets[previous];
-    if (candidate.status === 'completed' && candidate.kind === sets[index].kind) {
+    if (isWeightSet(candidate) && candidate.kind === sets[index].kind) {
       return candidate;
     }
   }
@@ -67,11 +75,13 @@ export function ActiveWorkout({
   session,
   restTimer,
   onLogSet,
+  onLogDuration,
   onAddSet,
   onRemoveSet,
   onRemoveExercise,
   onAddExercise,
   onFinish,
+  onDiscard,
 }: ActiveWorkoutProps) {
   const { t } = useTranslation();
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
@@ -121,6 +131,13 @@ export function ActiveWorkout({
     });
   }
 
+  function confirmDiscard() {
+    Alert.alert(t('train.discardConfirmTitle'), t('train.discardConfirmMessage'), [
+      { text: t('train.keepTraining'), style: 'cancel' },
+      { text: t('train.confirmDiscard'), style: 'destructive', onPress: onDiscard },
+    ]);
+  }
+
   function confirmFinish() {
     const pendingSets = session.exercises
       .flatMap((exercise) => exercise.sets)
@@ -148,6 +165,8 @@ export function ActiveWorkout({
           const exerciseName = formatExerciseName(exercise.exerciseName, t);
           const isCollapsed = collapsedIds.has(exercise.id);
           const isEditing = editingId === exercise.id && !isCollapsed;
+          const isCardio = exercise.tracking === 'duration';
+          const targetMinutes = Math.round((exercise.targetDurationSeconds ?? 0) / 60);
 
           return (
             <Card key={exercise.id} style={styles.card}>
@@ -164,11 +183,13 @@ export function ActiveWorkout({
                     {exerciseName}
                   </ThemedText>
                   <ThemedText type="small" themeColor="textSecondary">
-                    {t('train.target', {
-                      min: exercise.targetRepsMin,
-                      max: exercise.targetRepsMax,
-                      rest: formatDuration(exercise.targetRestSeconds),
-                    })}
+                    {isCardio
+                      ? t('train.targetDuration', { minutes: targetMinutes })
+                      : t('train.target', {
+                          min: exercise.targetRepsMin,
+                          max: exercise.targetRepsMax,
+                          rest: formatDuration(exercise.targetRestSeconds),
+                        })}
                   </ThemedText>
                 </View>
                 <ThemedText
@@ -188,9 +209,15 @@ export function ActiveWorkout({
               <View style={[styles.sets, (isCollapsed || isEditing) && styles.hidden]}>
                 <View style={styles.tableHeader} importantForAccessibility="no-hide-descendants">
                   <ColumnTitle style={setColumns.set}>{t('set.setColumn')}</ColumnTitle>
-                  <ColumnTitle style={setColumns.value}>{t('set.weightUnit')}</ColumnTitle>
-                  <ColumnTitle style={setColumns.value}>{t('set.reps')}</ColumnTitle>
-                  <ColumnTitle style={setColumns.rpe}>RPE</ColumnTitle>
+                  {isCardio ? (
+                    <ColumnTitle style={setColumns.value}>{t('set.minutes')}</ColumnTitle>
+                  ) : (
+                    <>
+                      <ColumnTitle style={setColumns.value}>{t('set.weightUnit')}</ColumnTitle>
+                      <ColumnTitle style={setColumns.value}>{t('set.reps')}</ColumnTitle>
+                      <ColumnTitle style={setColumns.rpe}>RPE</ColumnTitle>
+                    </>
+                  )}
                   <View style={setColumns.check}>
                     <Icon name={Icons.check} size={14} color="textSecondary" />
                   </View>
@@ -200,6 +227,17 @@ export function ActiveWorkout({
                   const workingNumber = exercise.sets
                     .slice(0, index + 1)
                     .filter((candidate) => candidate.kind === 'working').length;
+                  if (isCardio) {
+                    return (
+                      <DurationSetRow
+                        key={set.id}
+                        set={set}
+                        label={String(workingNumber)}
+                        targetMinutes={targetMinutes}
+                        onLog={(minutes) => onLogDuration(exercise.id, set, minutes)}
+                      />
+                    );
+                  }
                   return (
                     <SetRow
                       key={set.id}
@@ -255,6 +293,11 @@ export function ActiveWorkout({
           icon={<Icon name={Icons.checkCircle} size={18} color="textOnAccent" />}
           onPress={confirmFinish}
         />
+        <Pressable accessibilityRole="button" onPress={confirmDiscard} style={styles.discardButton}>
+          <ThemedText type="smallBold" themeColor="danger">
+            {t('train.discard')}
+          </ThemedText>
+        </Pressable>
       </View>
     </View>
   );
@@ -286,6 +329,7 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     minHeight: 44,
   },
+  discardButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   columnTitle: { textAlign: 'center', textTransform: 'uppercase', fontSize: 12 },
   footer: {
     gap: Spacing.one,

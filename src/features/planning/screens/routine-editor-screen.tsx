@@ -26,7 +26,7 @@ import { createId, nowIso } from '@/domain/ids';
 import type { Routine } from '@/domain/routine';
 import {
   createRoutine,
-  defaultRoutineExercise,
+  newExerciseDraft,
   routineToDraft,
   updateRoutine,
   type RoutineExerciseDraft,
@@ -102,7 +102,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
       removeExercise(exercise.id);
       return;
     }
-    setExercises((current) => [...current, { exerciseId: exercise.id, ...defaultRoutineExercise }]);
+    setExercises((current) => [...current, newExerciseDraft(exercise)]);
     setExpandedId(exercise.id);
   }
 

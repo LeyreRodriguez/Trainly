@@ -21,6 +21,7 @@ export type RoutineExerciseRow = {
   target_reps_min: number;
   target_reps_max: number;
   target_rest_seconds: number;
+  target_duration_seconds: number | null;
   notes: string | null;
 };
 
@@ -34,6 +35,7 @@ function toRoutineExercise(row: RoutineExerciseRow): RoutineExercise {
     targetRepsMin: row.target_reps_min,
     targetRepsMax: row.target_reps_max,
     targetRestSeconds: row.target_rest_seconds,
+    targetDurationSeconds: row.target_duration_seconds,
     notes: row.notes,
   };
 }
@@ -107,8 +109,9 @@ export async function saveRoutine(db: SQLiteDatabase, routine: Routine): Promise
     for (const exercise of routine.exercises) {
       await db.runAsync(
         `INSERT INTO routine_exercises (id, routine_id, exercise_id, position, warmup_sets,
-           working_sets, target_reps_min, target_reps_max, target_rest_seconds, notes)
-         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+           working_sets, target_reps_min, target_reps_max, target_rest_seconds,
+           target_duration_seconds, notes)
+         VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
         exercise.id,
         routine.id,
         exercise.exerciseId,
@@ -118,6 +121,7 @@ export async function saveRoutine(db: SQLiteDatabase, routine: Routine): Promise
         exercise.targetRepsMin,
         exercise.targetRepsMax,
         exercise.targetRestSeconds,
+        exercise.targetDurationSeconds,
         exercise.notes,
       );
     }

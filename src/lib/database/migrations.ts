@@ -272,6 +272,60 @@ INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group) VALUES
 ON CONFLICT (id) DO NOTHING;
 `;
 
+/**
+ * Cardio: exercises logged by time instead of weight × reps.
+ * SQLite can't change a CHECK constraint, so workout_sets is rebuilt (copy, drop, rename)
+ * to allow sets with a duration and no weight or reps. Runs inside the migration transaction.
+ */
+const durationTrackingSchema = `
+ALTER TABLE exercises ADD COLUMN tracking TEXT NOT NULL DEFAULT 'weightReps'
+  CHECK (tracking IN ('weightReps', 'duration'));
+ALTER TABLE routine_exercises ADD COLUMN target_duration_seconds INTEGER
+  CHECK (target_duration_seconds IS NULL OR target_duration_seconds BETWEEN 60 AND 10800);
+ALTER TABLE session_exercises ADD COLUMN tracking TEXT NOT NULL DEFAULT 'weightReps'
+  CHECK (tracking IN ('weightReps', 'duration'));
+ALTER TABLE session_exercises ADD COLUMN target_duration_seconds INTEGER;
+
+CREATE TABLE workout_sets_new (
+  id TEXT PRIMARY KEY NOT NULL,
+  session_exercise_id TEXT NOT NULL REFERENCES session_exercises (id) ON DELETE CASCADE,
+  position INTEGER NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('warmup', 'working')),
+  status TEXT NOT NULL CHECK (status IN ('pending', 'completed')),
+  weight_kg REAL,
+  reps INTEGER,
+  rpe REAL,
+  completed_at TEXT,
+  rest_seconds INTEGER,
+  duration_seconds INTEGER,
+  CHECK (
+    status = 'pending'
+    OR (completed_at IS NOT NULL AND duration_seconds IS NULL
+        AND weight_kg IS NOT NULL AND weight_kg >= 0 AND reps IS NOT NULL AND reps > 0)
+    OR (completed_at IS NOT NULL AND duration_seconds IS NOT NULL AND duration_seconds > 0
+        AND weight_kg IS NULL AND reps IS NULL AND rpe IS NULL)
+  ),
+  CHECK (rpe IS NULL OR rpe BETWEEN 6 AND 10)
+);
+INSERT INTO workout_sets_new (id, session_exercise_id, position, kind, status, weight_kg, reps,
+  rpe, completed_at, rest_seconds)
+SELECT id, session_exercise_id, position, kind, status, weight_kg, reps, rpe, completed_at,
+  rest_seconds
+FROM workout_sets;
+DROP TABLE workout_sets;
+ALTER TABLE workout_sets_new RENAME TO workout_sets;
+CREATE INDEX idx_workout_sets_session_exercise ON workout_sets (session_exercise_id);
+
+INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group, tracking) VALUES
+  ('catalog-incline-treadmill-walk', 'catalog', 'exercises.inclineTreadmillWalk', 'cardio', 'duration'),
+  ('catalog-treadmill-run', 'catalog', 'exercises.treadmillRun', 'cardio', 'duration'),
+  ('catalog-stationary-bike', 'catalog', 'exercises.stationaryBike', 'cardio', 'duration'),
+  ('catalog-elliptical', 'catalog', 'exercises.elliptical', 'cardio', 'duration'),
+  ('catalog-rowing-machine', 'catalog', 'exercises.rowingMachine', 'cardio', 'duration'),
+  ('catalog-stair-climber', 'catalog', 'exercises.stairClimber', 'cardio', 'duration')
+ON CONFLICT (id) DO NOTHING;
+`;
+
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
 export const migrations: readonly string[] = [
   initialSchema,
@@ -280,6 +334,7 @@ export const migrations: readonly string[] = [
   exerciseNotesSchema,
   exerciseCatalogExpansion,
   machineVariantsSeed,
+  durationTrackingSchema,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {

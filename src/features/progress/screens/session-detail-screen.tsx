@@ -12,7 +12,7 @@ import { IconBadge } from '@/components/ui/icon-badge';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
 import { type CompletedSession, summarizeSession } from '@/domain/progress';
-import type { CompletedWorkoutSet, SessionExercise } from '@/domain/workout-session';
+import { isDurationSet, type SessionExercise, type WorkoutSet } from '@/domain/workout-session';
 import { ExerciseNotes } from '@/features/training/components/exercise-notes';
 import { useTheme } from '@/hooks/use-theme';
 import { formatVolume } from '@/lib/format/volume';
@@ -95,9 +95,19 @@ function SessionDetail({ session }: { session: CompletedSession }) {
 function ExerciseCard({ exercise }: { exercise: SessionExercise }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
-  const logged = exercise.sets.filter(
-    (set): set is CompletedWorkoutSet => set.status === 'completed',
-  );
+  const logged = exercise.sets.filter((set) => set.status === 'completed');
+
+  function describe(set: WorkoutSet): string {
+    if (isDurationSet(set)) {
+      return t('set.durationValue', { minutes: Math.round(set.durationSeconds / 60) });
+    }
+    return set.status === 'completed'
+      ? t('progress.setSummary', {
+          weight: formatWeight(set.weightKg, i18n.language),
+          reps: set.reps,
+        })
+      : '';
+  }
 
   return (
     <Card style={styles.card}>
@@ -129,12 +139,9 @@ function ExerciseCard({ exercise }: { exercise: SessionExercise }) {
                 </ThemedText>
               </View>
               <ThemedText type="small" style={styles.setMain}>
-                {t('progress.setSummary', {
-                  weight: formatWeight(set.weightKg, i18n.language),
-                  reps: set.reps,
-                })}
+                {describe(set)}
               </ThemedText>
-              {set.rpe !== null && (
+              {'rpe' in set && set.rpe !== null && (
                 <ThemedText type="small" themeColor="textSecondary">
                   {t('progress.rpe', { value: set.rpe })}
                 </ThemedText>

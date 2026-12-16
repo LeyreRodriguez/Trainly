@@ -29,6 +29,8 @@ export function startSessionFromRoutine(
         targetRepsMin: routineExercise.targetRepsMin,
         targetRepsMax: routineExercise.targetRepsMax,
         targetRestSeconds: routineExercise.targetRestSeconds,
+        tracking: exercise.tracking,
+        targetDurationSeconds: routineExercise.targetDurationSeconds,
         notes: routineExercise.notes,
         sets: createPendingSets(
           routineExercise.warmupSets,
@@ -66,7 +68,7 @@ export type SetInput = {
   rpe: number | null;
 };
 
-export type SetValidationError = 'invalidWeight' | 'invalidReps' | 'invalidRpe';
+export type SetValidationError = 'invalidWeight' | 'invalidReps' | 'invalidRpe' | 'invalidDuration';
 
 export type CompleteSetResult =
   { ok: true; set: WorkoutSet } | { ok: false; error: SetValidationError };
@@ -102,11 +104,45 @@ export function completeSet(
   };
 }
 
+/** Longest cardio set that can be logged: 10 hours. */
+const maxDurationMinutes = 600;
+
+/** Logs a duration set (cardio) in whole minutes. */
+export function completeDurationSet(
+  set: WorkoutSet,
+  minutes: number,
+  completedAt: IsoDateTime,
+): CompleteSetResult {
+  if (!Number.isInteger(minutes) || minutes <= 0 || minutes > maxDurationMinutes) {
+    return { ok: false, error: 'invalidDuration' };
+  }
+  return {
+    ok: true,
+    set: {
+      id: set.id,
+      position: set.position,
+      kind: set.kind,
+      status: 'completed',
+      durationSeconds: minutes * 60,
+      completedAt,
+      restSeconds: set.status === 'completed' ? set.restSeconds : null,
+    },
+  };
+}
+
 export function finishSession(session: WorkoutSession, finishedAt: IsoDateTime): WorkoutSession {
   if (session.status !== 'inProgress') {
     throw new Error('Only an in-progress session can be finished');
   }
   return { ...session, status: 'completed', finishedAt };
+}
+
+/** Drops a workout started by mistake: it stays out of the history and the progress. */
+export function discardSession(session: WorkoutSession, discardedAt: IsoDateTime): WorkoutSession {
+  if (session.status !== 'inProgress') {
+    throw new Error('Only an in-progress session can be discarded');
+  }
+  return { ...session, status: 'discarded', discardedAt };
 }
 
 export function replaceSet(

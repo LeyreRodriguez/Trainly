@@ -1,6 +1,6 @@
 import type { Exercise } from './exercise';
 import type { Id } from './ids';
-import { defaultRoutineExercise } from './routine-rules';
+import { defaultDurationExercise, defaultRoutineExercise } from './routine-rules';
 import { maxWarmupSets, maxWorkingSets } from './routine-sets';
 import type { SessionExercise, SetKind, WorkoutSession, WorkoutSet } from './workout-session';
 
@@ -41,6 +41,9 @@ const maxSets: Record<SetKind, number> = { warmup: maxWarmupSets, working: maxWo
 
 /** Same limits as the routine editor. */
 export function canAddSessionSet(exercise: SessionExercise, kind: SetKind): boolean {
+  if (exercise.tracking === 'duration' && kind === 'warmup') {
+    return false;
+  }
   return exercise.sets.filter((set) => set.kind === kind).length < maxSets[kind];
 }
 
@@ -111,8 +114,14 @@ export function addSessionExercise(
   exercise: Exercise,
   createId: () => Id,
 ): WorkoutSession {
-  const { warmupSets, workingSets, targetRepsMin, targetRepsMax, targetRestSeconds } =
-    defaultRoutineExercise;
+  const {
+    warmupSets,
+    workingSets,
+    targetRepsMin,
+    targetRepsMax,
+    targetRestSeconds,
+    targetDurationSeconds,
+  } = exercise.tracking === 'duration' ? defaultDurationExercise : defaultRoutineExercise;
   const kinds: SetKind[] = [
     ...Array<SetKind>(warmupSets).fill('warmup'),
     ...Array<SetKind>(workingSets).fill('working'),
@@ -125,6 +134,8 @@ export function addSessionExercise(
     targetRepsMin,
     targetRepsMax,
     targetRestSeconds,
+    tracking: exercise.tracking,
+    targetDurationSeconds,
     notes: null,
     sets: kinds.map((kind, position) => ({ id: createId(), position, kind, status: 'pending' })),
   };

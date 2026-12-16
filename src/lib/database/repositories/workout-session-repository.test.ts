@@ -11,6 +11,7 @@ const pendingRow: WorkoutSetRow = {
   rpe: null,
   completed_at: null,
   rest_seconds: null,
+  duration_seconds: null,
 };
 
 describe('toWorkoutSet', () => {
@@ -48,5 +49,26 @@ describe('toWorkoutSet', () => {
 
   it('throws for a completed row without weight', () => {
     expect(() => toWorkoutSet({ ...pendingRow, status: 'completed' })).toThrow();
+  });
+});
+
+describe('toWorkoutSet with cardio', () => {
+  it('maps a completed row with a duration and no weight or reps', () => {
+    expect(
+      toWorkoutSet({
+        ...pendingRow,
+        status: 'completed',
+        completed_at: '2026-12-16T10:00:00.000Z',
+        duration_seconds: 1620,
+      }),
+    ).toEqual({
+      id: 'set-1',
+      position: 0,
+      kind: 'working',
+      status: 'completed',
+      durationSeconds: 1620,
+      completedAt: '2026-12-16T10:00:00.000Z',
+      restSeconds: null,
+    });
   });
 });

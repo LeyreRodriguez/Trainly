@@ -44,6 +44,7 @@ function routine(id: string, exercises: Partial<RoutineExercise>[] = []): Routin
       targetRepsMin: 8,
       targetRepsMax: 12,
       targetRestSeconds: 120,
+      targetDurationSeconds: null,
       notes: null,
       ...exercise,
     })),

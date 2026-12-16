@@ -1,8 +1,10 @@
 import type { Exercise } from './exercise';
 import type { Routine } from './routine';
-import type { WorkoutSet } from './workout-session';
+import { isDurationSet, isWeightSet, type WorkoutSet } from './workout-session';
 import {
+  completeDurationSet,
   completeSet,
+  discardSession,
   finishSession,
   recordRest,
   replaceSet,
@@ -20,6 +22,7 @@ const squat: Exercise = {
   id: 'squat',
   name: { kind: 'catalog', translationKey: 'exercises.squat' },
   primaryMuscleGroup: 'quads',
+  tracking: 'weightReps',
   archivedAt: null,
 };
 
@@ -39,6 +42,7 @@ const legDay: Routine = {
       targetRepsMin: 6,
       targetRepsMax: 8,
       targetRestSeconds: 150,
+      targetDurationSeconds: null,
       notes: 'Superserie: 2 con un peso, 2 con el siguiente y 2 con tu máximo',
     },
   ],
@@ -115,6 +119,17 @@ describe('finishSession', () => {
   });
 });
 
+describe('discardSession', () => {
+  it('discards an in-progress session once', () => {
+    const session = startSessionFromRoutine(legDay, new Map([[squat.id, squat]]), dependencies);
+    const discarded = discardSession(session, now);
+
+    expect(discarded).toMatchObject({ status: 'discarded', discardedAt: now });
+    expect(() => discardSession(discarded, now)).toThrow();
+    expect(() => discardSession(finishSession(session, now), now)).toThrow();
+  });
+});
+
 describe('replaceSet', () => {
   it('replaces only the target set without mutating the original session', () => {
     const session = startSessionFromRoutine(legDay, new Map([[squat.id, squat]]), dependencies);
@@ -145,5 +160,67 @@ describe('recordRest', () => {
   it('throws for a pending set', () => {
     const pendingSet: WorkoutSet = { id: 'set-1', position: 0, kind: 'working', status: 'pending' };
     expect(() => recordRest(pendingSet, 90)).toThrow();
+  });
+});
+
+describe('cardio (duration) sets', () => {
+  const pending: WorkoutSet = { id: 'set-1', position: 0, kind: 'working', status: 'pending' };
+
+  it('logs the minutes as seconds, with no weight or reps', () => {
+    const result = completeDurationSet(pending, 27, now);
+
+    expect(result).toEqual({
+      ok: true,
+      set: {
+        id: 'set-1',
+        position: 0,
+        kind: 'working',
+        status: 'completed',
+        durationSeconds: 1620,
+        completedAt: now,
+        restSeconds: null,
+      },
+    });
+    expect(result.ok && isDurationSet(result.set)).toBe(true);
+    expect(result.ok && isWeightSet(result.set)).toBe(false);
+  });
+
+  it.each([0, -5, 2.5, 601, Number.NaN])('rejects %p minutes', (minutes) => {
+    expect(completeDurationSet(pending, minutes, now)).toEqual({
+      ok: false,
+      error: 'invalidDuration',
+    });
+  });
+
+  it('copies how the exercise is logged and its planned time into the session', () => {
+    const treadmill: Exercise = {
+      ...squat,
+      id: 'treadmill',
+      primaryMuscleGroup: 'cardio',
+      tracking: 'duration',
+    };
+    const cardioDay: Routine = {
+      ...legDay,
+      exercises: [
+        {
+          ...legDay.exercises[0],
+          exerciseId: 'treadmill',
+          warmupSets: 0,
+          workingSets: 1,
+          targetDurationSeconds: 1620,
+        },
+      ],
+    };
+    const session = startSessionFromRoutine(
+      cardioDay,
+      new Map([[treadmill.id, treadmill]]),
+      dependencies,
+    );
+
+    expect(session.exercises[0]).toMatchObject({
+      tracking: 'duration',
+      targetDurationSeconds: 1620,
+    });
+    expect(session.exercises[0].sets).toHaveLength(1);
   });
 });

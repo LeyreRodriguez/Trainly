@@ -2,7 +2,7 @@ import type { MuscleGroup } from './exercise';
 
 export type RoutineCover = 'chest' | 'back' | 'legs' | 'fullBody';
 
-/** Which cover each muscle group points to. Core counts as an exercise but votes for none. */
+/** Which cover each muscle group points to. Core and cardio count as exercises but vote for none. */
 const coverByMuscleGroup: Record<MuscleGroup, Exclude<RoutineCover, 'fullBody'> | null> = {
   chest: 'chest',
   shoulders: 'chest',
@@ -14,6 +14,7 @@ const coverByMuscleGroup: Record<MuscleGroup, Exclude<RoutineCover, 'fullBody'> 
   glutes: 'legs',
   calves: 'legs',
   core: null,
+  cardio: null,
 };
 
 /**

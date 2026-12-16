@@ -21,7 +21,9 @@ import {
 } from '@/domain/session-editing';
 import type { SetKind, WorkoutSession, WorkoutSet } from '@/domain/workout-session';
 import {
+  completeDurationSet,
   completeSet,
+  discardSession,
   finishSession,
   recordRest,
   replaceSet,
@@ -216,6 +218,33 @@ export function useWorkoutSession() {
     return null;
   }
 
+  /** Logs a cardio set. Cardio doesn't start the rest timer. */
+  async function logDuration(
+    sessionExerciseId: string,
+    set: WorkoutSet,
+    minutes: number,
+  ): Promise<LogSetError | null> {
+    const result = completeDurationSet(set, minutes, nowIso());
+    if (!result.ok) {
+      return result.error;
+    }
+    if (set.status === 'pending') {
+      await endRest();
+    }
+    try {
+      await saveSet(db, sessionExerciseId, result.set);
+    } catch (error: unknown) {
+      console.error('Failed to save set', error);
+      return 'saveFailed';
+    }
+    setState((current) =>
+      current.status === 'active'
+        ? { status: 'active', session: replaceSet(current.session, sessionExerciseId, result.set) }
+        : current,
+    );
+    return null;
+  }
+
   // ---------- Editing today's workout (the routine is not touched) ----------
 
   /** Saves the edited session and shows it. Returns null when it worked. */
@@ -298,6 +327,24 @@ export function useWorkoutSession() {
     return findRoutineUpdate(session);
   }
 
+  /** Drops the workout without saving it to the history. */
+  async function discard(): Promise<void> {
+    if (state.status !== 'active' || isBusyRef.current) {
+      return;
+    }
+    isBusyRef.current = true;
+    setRest(null);
+    try {
+      await saveSession(db, discardSession(state.session, nowIso()));
+      await load();
+    } catch (error: unknown) {
+      console.error('Failed to discard workout', error);
+      setState({ status: 'error' });
+    } finally {
+      isBusyRef.current = false;
+    }
+  }
+
   /** The workout is already saved: if this fails we simply don't ask. */
   async function findRoutineUpdate(session: WorkoutSession): Promise<RoutineUpdateOffer | null> {
     try {
@@ -338,6 +385,7 @@ export function useWorkoutSession() {
     start,
     deleteRoutine,
     logSet,
+    logDuration,
     adjustRest,
     skipRest: endRest,
     addSet,
@@ -345,6 +393,7 @@ export function useWorkoutSession() {
     addExercise,
     removeExercise,
     finish,
+    discard,
     saveToRoutine,
     reload: load,
   };

@@ -32,6 +32,8 @@ function exercise(exerciseId: string, sets: WorkoutSet[]): SessionExercise {
     targetRepsMin: 8,
     targetRepsMax: 12,
     targetRestSeconds: 90,
+    tracking: 'weightReps',
+    targetDurationSeconds: null,
     notes: null,
     sets,
   };
@@ -53,6 +55,16 @@ function session(
     exercises,
   };
 }
+
+const cardio = (id: string, minutes: number): WorkoutSet => ({
+  id,
+  position: 0,
+  kind: 'working',
+  status: 'completed',
+  durationSeconds: minutes * 60,
+  completedAt: '2026-12-01T10:00:00.000Z',
+  restSeconds: null,
+});
 
 // Local dates, so week buckets don't depend on the machine's time zone.
 const localIso = (year: number, month: number, day: number) =>
@@ -147,5 +159,28 @@ describe('exerciseProgress', () => {
       totalVolumeKg: 0,
       bestSets: [],
     });
+  });
+});
+
+describe('cardio sets', () => {
+  const workout = session('s1', '2026-12-01T10:00:00.000Z', [
+    exercise('squat', [logged('a', 100, 5)]),
+    {
+      ...exercise('treadmill', [cardio('b', 27)]),
+      tracking: 'duration',
+      targetDurationSeconds: 1620,
+    },
+  ]);
+
+  it('count as completed sets but add no volume', () => {
+    expect(summarizeSession(workout)).toMatchObject({
+      volumeKg: 500,
+      completedSets: 2,
+      exercises: 2,
+    });
+  });
+
+  it('are left out of the strength exercises', () => {
+    expect(trainedExercises([workout]).map((item) => item.exerciseId)).toEqual(['squat']);
   });
 });

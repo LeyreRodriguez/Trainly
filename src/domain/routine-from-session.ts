@@ -65,6 +65,7 @@ export function sessionToRoutineDraft(routine: Routine, session: WorkoutSession)
             targetRepsMin: routineExercise.targetRepsMin,
             targetRepsMax: routineExercise.targetRepsMax,
             targetRestSeconds: routineExercise.targetRestSeconds,
+            targetDurationSeconds: routineExercise.targetDurationSeconds,
             notes: routineExercise.notes ?? '',
           };
         }
@@ -74,6 +75,7 @@ export function sessionToRoutineDraft(routine: Routine, session: WorkoutSession)
           targetRepsMin: sessionExercise.targetRepsMin,
           targetRepsMax: sessionExercise.targetRepsMax,
           targetRestSeconds: sessionExercise.targetRestSeconds,
+          targetDurationSeconds: sessionExercise.targetDurationSeconds,
           notes: sessionExercise.notes ?? '',
         };
       },

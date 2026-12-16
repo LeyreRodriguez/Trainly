@@ -7,7 +7,7 @@ import { Chip } from '@/components/ui/chip';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { type Rpe, rpeValues } from '@/domain/rpe';
-import type { CompletedWorkoutSet, WorkoutSet } from '@/domain/workout-session';
+import { type CompletedWorkoutSet, isWeightSet, type WorkoutSet } from '@/domain/workout-session';
 import type { SetInput } from '@/domain/workout-session-rules';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -37,7 +37,7 @@ function parseNumber(text: string): number | null {
 export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const completed = set.status === 'completed' ? set : null;
+  const completed = isWeightSet(set) ? set : null;
   const isWarmup = set.kind === 'warmup';
 
   const [weightText, setWeightText] = useState(completed ? String(completed.weightKg) : '');

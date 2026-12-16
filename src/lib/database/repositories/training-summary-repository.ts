@@ -36,7 +36,7 @@ export async function listCompletedWorkoutsSince(
      JOIN session_exercises ON session_exercises.id = workout_sets.session_exercise_id
      JOIN workout_sessions ON workout_sessions.id = session_exercises.session_id
      WHERE workout_sessions.status = 'completed' AND workout_sessions.started_at >= ?
-       AND workout_sets.status = 'completed'`,
+       AND workout_sets.status = 'completed' AND workout_sets.duration_seconds IS NULL`,
     fromIso,
   );
   return sessionRows.map((row) => ({

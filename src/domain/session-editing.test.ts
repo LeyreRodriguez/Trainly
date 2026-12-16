@@ -2,6 +2,7 @@ import type { Exercise } from './exercise';
 import {
   addSessionExercise,
   addSessionSet,
+  canAddSessionSet,
   removeSessionExercise,
   removeSessionSet,
 } from './session-editing';
@@ -36,6 +37,8 @@ const squat: SessionExercise = {
   targetRepsMin: 5,
   targetRepsMax: 8,
   targetRestSeconds: 150,
+  tracking: 'weightReps',
+  targetDurationSeconds: null,
   notes: null,
   sets: [pending('squat-c1', 'warmup', 0), loggedWorkingSet, pending('squat-w2', 'working', 2)],
 };
@@ -139,6 +142,7 @@ describe('addSessionExercise', () => {
     id: 'catalog-deadlift',
     name: { kind: 'catalog', translationKey: 'exercises.deadlift' },
     primaryMuscleGroup: 'hamstrings',
+    tracking: 'weightReps',
     archivedAt: null,
   };
 
@@ -153,6 +157,8 @@ describe('addSessionExercise', () => {
       targetRepsMin: 8,
       targetRepsMax: 12,
       targetRestSeconds: 90,
+      tracking: 'weightReps',
+      targetDurationSeconds: null,
       notes: null,
     });
     expect(added.sets.map((set) => [set.kind, set.status])).toEqual([
@@ -191,5 +197,24 @@ describe('removeSessionExercise', () => {
       ok: false,
       error: 'lastExercise',
     });
+  });
+});
+
+describe("cardio exercises in today's workout", () => {
+  const bike: Exercise = {
+    id: 'catalog-stationary-bike',
+    name: { kind: 'catalog', translationKey: 'exercises.stationaryBike' },
+    primaryMuscleGroup: 'cardio',
+    tracking: 'duration',
+    archivedAt: null,
+  };
+
+  it('adds a cardio exercise with one 20-minute set and no warm-ups', () => {
+    const added = addSessionExercise(session, bike, createSequentialIds()).exercises[2];
+
+    expect(added).toMatchObject({ tracking: 'duration', targetDurationSeconds: 1200 });
+    expect(added.sets.map((set) => set.kind)).toEqual(['working']);
+    expect(canAddSessionSet(added, 'warmup')).toBe(false);
+    expect(canAddSessionSet(added, 'working')).toBe(true);
   });
 });

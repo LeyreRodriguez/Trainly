@@ -6,7 +6,12 @@ import { Button } from '@/components/ui/button';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Stepper } from '@/components/ui/stepper';
 import { Radius, Spacing } from '@/constants/theme';
-import { maxExerciseNotesLength, type RoutineExerciseDraft } from '@/domain/routine-rules';
+import {
+  maxExerciseNotesLength,
+  maxTargetDurationSeconds,
+  minTargetDurationSeconds,
+  type RoutineExerciseDraft,
+} from '@/domain/routine-rules';
 import { addSet, canAddSet, canRemoveSet, removeSet } from '@/domain/routine-sets';
 import type { SetKind } from '@/domain/workout-session';
 import { useTheme } from '@/hooks/use-theme';
@@ -29,6 +34,9 @@ export function RoutineExerciseEditor({
 }: RoutineExerciseEditorProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  // Cardio is planned in minutes: no reps, no rest and no warm-ups.
+  const isCardio = draft.targetDurationSeconds !== null;
+  const targetMinutes = Math.round((draft.targetDurationSeconds ?? 0) / 60);
 
   const rows: { kind: SetKind; number: number }[] = [
     ...Array.from({ length: draft.warmupSets }, (_, index) => ({
@@ -52,7 +60,13 @@ export function RoutineExerciseEditor({
             key={`${row.kind}-${row.number}`}
             kind={row.kind}
             number={row.number}
-            repsRange={`${draft.targetRepsMin}–${draft.targetRepsMax}`}
+            target={
+              isCardio
+                ? t('planning.durationValue', { minutes: targetMinutes })
+                : t('planning.repsRange', {
+                    range: `${draft.targetRepsMin}–${draft.targetRepsMax}`,
+                  })
+            }
             canRemove={canRemoveSet(draft, row.kind)}
             onRemove={() => onChange(removeSet(draft, row.kind))}
           />
@@ -67,7 +81,7 @@ export function RoutineExerciseEditor({
               onPress={() => onChange(addSet(draft, 'working'))}
             />
           )}
-          {canAddSet(draft, 'warmup') && (
+          {!isCardio && canAddSet(draft, 'warmup') && (
             <Button
               variant="outline"
               label={t('planning.addWarmupSet')}
@@ -79,31 +93,44 @@ export function RoutineExerciseEditor({
         </View>
       </View>
 
-      <View style={styles.section}>
-        <Stepper
-          label={t('planning.repsMin')}
-          value={draft.targetRepsMin}
-          min={1}
-          max={50}
-          onChange={(targetRepsMin) => onChange({ ...draft, targetRepsMin })}
-        />
-        <Stepper
-          label={t('planning.repsMax')}
-          value={draft.targetRepsMax}
-          min={1}
-          max={50}
-          onChange={(targetRepsMax) => onChange({ ...draft, targetRepsMax })}
-        />
-        <Stepper
-          label={t('planning.rest')}
-          value={draft.targetRestSeconds}
-          min={0}
-          max={600}
-          step={15}
-          formatValue={formatDuration}
-          onChange={(targetRestSeconds) => onChange({ ...draft, targetRestSeconds })}
-        />
-      </View>
+      {isCardio ? (
+        <View style={styles.section}>
+          <Stepper
+            label={t('planning.duration')}
+            value={targetMinutes}
+            min={minTargetDurationSeconds / 60}
+            max={maxTargetDurationSeconds / 60}
+            formatValue={(minutes) => t('planning.durationValue', { minutes })}
+            onChange={(minutes) => onChange({ ...draft, targetDurationSeconds: minutes * 60 })}
+          />
+        </View>
+      ) : (
+        <View style={styles.section}>
+          <Stepper
+            label={t('planning.repsMin')}
+            value={draft.targetRepsMin}
+            min={1}
+            max={50}
+            onChange={(targetRepsMin) => onChange({ ...draft, targetRepsMin })}
+          />
+          <Stepper
+            label={t('planning.repsMax')}
+            value={draft.targetRepsMax}
+            min={1}
+            max={50}
+            onChange={(targetRepsMax) => onChange({ ...draft, targetRepsMax })}
+          />
+          <Stepper
+            label={t('planning.rest')}
+            value={draft.targetRestSeconds}
+            min={0}
+            max={600}
+            step={15}
+            formatValue={formatDuration}
+            onChange={(targetRestSeconds) => onChange({ ...draft, targetRestSeconds })}
+          />
+        </View>
+      )}
 
       <View style={styles.section}>
         <View style={styles.notesHeader}>
@@ -150,12 +177,13 @@ export function RoutineExerciseEditor({
 type SetRowProps = {
   kind: SetKind;
   number: number;
-  repsRange: string;
+  /** "8–12 reps" or "20 min". */
+  target: string;
   canRemove: boolean;
   onRemove: () => void;
 };
 
-function SetRow({ kind, number, repsRange, canRemove, onRemove }: SetRowProps) {
+function SetRow({ kind, number, target, canRemove, onRemove }: SetRowProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const isWarmup = kind === 'warmup';
@@ -178,7 +206,7 @@ function SetRow({ kind, number, repsRange, canRemove, onRemove }: SetRowProps) {
       </ThemedText>
       {!isWarmup && (
         <ThemedText type="small" themeColor="textSecondary">
-          {t('planning.repsRange', { range: repsRange })}
+          {target}
         </ThemedText>
       )}
       <Pressable

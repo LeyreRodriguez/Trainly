@@ -66,6 +66,7 @@ export default function TrainScreen() {
     start,
     deleteRoutine,
     logSet,
+    logDuration,
     adjustRest,
     skipRest,
     addSet,
@@ -73,6 +74,7 @@ export default function TrainScreen() {
     addExercise,
     removeExercise,
     finish,
+    discard,
     saveToRoutine,
     reload,
   } = useWorkoutSession();
@@ -183,11 +185,13 @@ export default function TrainScreen() {
               )
             }
             onLogSet={logSet}
+            onLogDuration={logDuration}
             onAddSet={addSet}
             onRemoveSet={removeSet}
             onRemoveExercise={removeExercise}
             onAddExercise={() => setIsAddingExercise(true)}
             onFinish={() => void handleFinish()}
+            onDiscard={() => void discard()}
           />
         );
     }
