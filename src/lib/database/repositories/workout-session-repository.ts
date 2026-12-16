@@ -94,26 +94,21 @@ function toSession(row: SessionRow, exercises: SessionExercise[]): WorkoutSessio
   }
 }
 
-export async function getInProgressSession(db: SQLiteDatabase): Promise<WorkoutSession | null> {
-  const sessionRow = await db.getFirstAsync<SessionRow>(
-    `SELECT * FROM workout_sessions WHERE status = 'inProgress'
-     ORDER BY started_at DESC LIMIT 1`,
-  );
-  if (!sessionRow) {
-    return null;
+/** Map.groupBy is not available on every JS engine React Native runs on yet. */
+function groupBy<T>(items: readonly T[], keyOf: (item: T) => string): Map<string, T[]> {
+  const groups = new Map<string, T[]>();
+  for (const item of items) {
+    const key = keyOf(item);
+    groups.set(key, [...(groups.get(key) ?? []), item]);
   }
-  const exerciseRows = await db.getAllAsync<SessionExerciseRow>(
-    'SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position',
-    sessionRow.id,
-  );
-  const setRows = await db.getAllAsync<WorkoutSetRow>(
-    `SELECT workout_sets.* FROM workout_sets
-     JOIN session_exercises ON session_exercises.id = workout_sets.session_exercise_id
-     WHERE session_exercises.session_id = ?
-     ORDER BY workout_sets.position`,
-    sessionRow.id,
-  );
-  const exercises = exerciseRows.map((exerciseRow): SessionExercise => ({
+  return groups;
+}
+
+function toSessionExercises(
+  exerciseRows: readonly SessionExerciseRow[],
+  setRows: readonly WorkoutSetRow[],
+): SessionExercise[] {
+  return exerciseRows.map((exerciseRow): SessionExercise => ({
     id: exerciseRow.id,
     exerciseId: exerciseRow.exercise_id,
     exerciseName: toExerciseName(exerciseRow.exercise_name_kind, exerciseRow.exercise_name_value),
@@ -126,7 +121,72 @@ export async function getInProgressSession(db: SQLiteDatabase): Promise<WorkoutS
       .filter((setRow) => setRow.session_exercise_id === exerciseRow.id)
       .map(toWorkoutSet),
   }));
-  return toSession(sessionRow, exercises);
+}
+
+/** Loads the exercises and sets of one session. */
+async function loadSession(db: SQLiteDatabase, sessionRow: SessionRow): Promise<WorkoutSession> {
+  const exerciseRows = await db.getAllAsync<SessionExerciseRow>(
+    'SELECT * FROM session_exercises WHERE session_id = ? ORDER BY position',
+    sessionRow.id,
+  );
+  const setRows = await db.getAllAsync<WorkoutSetRow>(
+    `SELECT workout_sets.* FROM workout_sets
+     JOIN session_exercises ON session_exercises.id = workout_sets.session_exercise_id
+     WHERE session_exercises.session_id = ?
+     ORDER BY workout_sets.position`,
+    sessionRow.id,
+  );
+  return toSession(sessionRow, toSessionExercises(exerciseRows, setRows));
+}
+
+export async function getInProgressSession(db: SQLiteDatabase): Promise<WorkoutSession | null> {
+  const sessionRow = await db.getFirstAsync<SessionRow>(
+    `SELECT * FROM workout_sessions WHERE status = 'inProgress'
+     ORDER BY started_at DESC LIMIT 1`,
+  );
+  return sessionRow ? loadSession(db, sessionRow) : null;
+}
+
+export async function getSessionById(
+  db: SQLiteDatabase,
+  sessionId: string,
+): Promise<WorkoutSession | null> {
+  const sessionRow = await db.getFirstAsync<SessionRow>(
+    'SELECT * FROM workout_sessions WHERE id = ?',
+    sessionId,
+  );
+  return sessionRow ? loadSession(db, sessionRow) : null;
+}
+
+/**
+ * Every completed session with its exercises and sets, newest first.
+ * Three queries in total, whatever the number of sessions.
+ */
+export async function listCompletedSessions(db: SQLiteDatabase): Promise<WorkoutSession[]> {
+  const sessionRows = await db.getAllAsync<SessionRow>(
+    `SELECT * FROM workout_sessions WHERE status = 'completed' ORDER BY started_at DESC`,
+  );
+  const exerciseRows = await db.getAllAsync<SessionExerciseRow>(
+    `SELECT session_exercises.* FROM session_exercises
+     JOIN workout_sessions ON workout_sessions.id = session_exercises.session_id
+     WHERE workout_sessions.status = 'completed'
+     ORDER BY session_exercises.position`,
+  );
+  const setRows = await db.getAllAsync<WorkoutSetRow>(
+    `SELECT workout_sets.* FROM workout_sets
+     JOIN session_exercises ON session_exercises.id = workout_sets.session_exercise_id
+     JOIN workout_sessions ON workout_sessions.id = session_exercises.session_id
+     WHERE workout_sessions.status = 'completed'
+     ORDER BY workout_sets.position`,
+  );
+
+  const exercisesBySession = groupBy(exerciseRows, (row) => row.session_id);
+  const setsByExercise = groupBy(setRows, (row) => row.session_exercise_id);
+  return sessionRows.map((sessionRow) => {
+    const rows = exercisesBySession.get(sessionRow.id) ?? [];
+    const sets = rows.flatMap((row) => setsByExercise.get(row.id) ?? []);
+    return toSession(sessionRow, toSessionExercises(rows, sets));
+  });
 }
 
 /** Saves one set. Called every time a set is completed or edited. */
