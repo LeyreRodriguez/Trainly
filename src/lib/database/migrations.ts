@@ -344,6 +344,30 @@ INSERT INTO profile (id) VALUES (1);
 `;
 
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
+/**
+ * Routines planned every week on a weekday (one row per weekday). Occurrences aren't stored:
+ * they're worked out for the days on screen. Skips remove a single day from a series.
+ */
+const recurringWorkoutsSchema = `
+CREATE TABLE recurring_workouts (
+  id TEXT PRIMARY KEY NOT NULL,
+  routine_id TEXT NOT NULL REFERENCES routines (id) ON DELETE CASCADE,
+  weekday INTEGER NOT NULL CHECK (weekday BETWEEN 1 AND 7),
+  starts_on TEXT NOT NULL CHECK (length(starts_on) = 10 AND starts_on GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+  ends_on TEXT CHECK (ends_on IS NULL OR (length(ends_on) = 10 AND ends_on GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]' AND ends_on >= starts_on)),
+  created_at TEXT NOT NULL
+);
+
+CREATE INDEX idx_recurring_workouts_routine ON recurring_workouts (routine_id);
+
+CREATE TABLE recurring_workout_skips (
+  id TEXT PRIMARY KEY NOT NULL,
+  recurring_workout_id TEXT NOT NULL REFERENCES recurring_workouts (id) ON DELETE CASCADE,
+  skipped_date TEXT NOT NULL CHECK (length(skipped_date) = 10 AND skipped_date GLOB '[0-9][0-9][0-9][0-9]-[0-1][0-9]-[0-3][0-9]'),
+  UNIQUE (recurring_workout_id, skipped_date)
+);
+`;
+
 export const migrations: readonly string[] = [
   initialSchema,
   exerciseCatalogSeed,
@@ -353,6 +377,7 @@ export const migrations: readonly string[] = [
   machineVariantsSeed,
   durationTrackingSchema,
   profileSchema,
+  recurringWorkoutsSchema,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {

@@ -61,3 +61,39 @@ describe('profile migration', () => {
     expect(() => migratedDatabase().exec(sql)).toThrow();
   });
 });
+
+describe('weekly plans migration', () => {
+  function withSeries(): DatabaseSync {
+    const db = migratedDatabase();
+    db.exec(
+      "INSERT INTO routines (id, name, created_at, updated_at) VALUES ('r1', 'Pierna', 't', 't');" +
+        "INSERT INTO recurring_workouts (id, routine_id, weekday, starts_on, created_at) VALUES ('rw1', 'r1', 1, '2026-12-14', 't');" +
+        "INSERT INTO recurring_workout_skips (id, recurring_workout_id, skipped_date) VALUES ('sk1', 'rw1', '2026-12-21');",
+    );
+    return db;
+  }
+
+  it.each([
+    ['a weekday of 0', 'UPDATE recurring_workouts SET weekday = 0'],
+    ['a weekday of 8', 'UPDATE recurring_workouts SET weekday = 8'],
+    ['an end before the start', "UPDATE recurring_workouts SET ends_on = '2026-12-13'"],
+    ['a malformed date', "UPDATE recurring_workouts SET starts_on = '14/12/2026'"],
+    [
+      'the same day skipped twice',
+      "INSERT INTO recurring_workout_skips (id, recurring_workout_id, skipped_date) VALUES ('sk2', 'rw1', '2026-12-21')",
+    ],
+    [
+      'a series of a missing routine',
+      "INSERT INTO recurring_workouts (id, routine_id, weekday, starts_on, created_at) VALUES ('rw2', 'nope', 1, '2026-12-14', 't')",
+    ],
+  ])('rejects %s', (_, sql) => {
+    expect(() => withSeries().exec(sql)).toThrow();
+  });
+
+  it('removes the series and its skipped days with the routine', () => {
+    const db = withSeries();
+    db.exec("DELETE FROM routines WHERE id = 'r1'");
+    expect(db.prepare('SELECT * FROM recurring_workouts').all()).toEqual([]);
+    expect(db.prepare('SELECT * FROM recurring_workout_skips').all()).toEqual([]);
+  });
+});

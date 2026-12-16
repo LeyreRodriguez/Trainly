@@ -5,7 +5,7 @@ import type { IsoDateTime } from './ids';
  * restores exactly what was saved. Catalog exercises are not included: the app ships them.
  * Bump `backupVersion` (and keep reading older ones) whenever a table changes.
  */
-export const backupVersion = 1;
+export const backupVersion = 2;
 export const backupApp = 'trainly';
 
 type ColumnType = 'string' | 'string?' | 'integer' | 'integer?' | 'number?' | readonly string[]; // one of these values
@@ -67,6 +67,21 @@ export const backupTables = {
     table: 'planned_workouts',
     columns: { id: 'string', routine_id: 'string', scheduled_date: 'string', created_at: 'string' },
   },
+  recurringWorkouts: {
+    table: 'recurring_workouts',
+    columns: {
+      id: 'string',
+      routine_id: 'string',
+      weekday: 'integer',
+      starts_on: 'string',
+      ends_on: 'string?',
+      created_at: 'string',
+    },
+  },
+  recurringWorkoutSkips: {
+    table: 'recurring_workout_skips',
+    columns: { id: 'string', recurring_workout_id: 'string', skipped_date: 'string' },
+  },
   sessions: {
     table: 'workout_sessions',
     columns: {
@@ -116,6 +131,9 @@ export const backupTables = {
 
 export type BackupSection = keyof typeof backupTables;
 export const backupSections = Object.keys(backupTables) as BackupSection[];
+
+/** Tables added in version 2 (weekly plans). A version 1 backup simply has none of them. */
+const addedInVersion2: readonly BackupSection[] = ['recurringWorkouts', 'recurringWorkoutSkips'];
 
 /** A stored row: column name → value. */
 export type BackupRow = Record<string, string | number | null>;
@@ -193,11 +211,14 @@ function referencesError(
     (section) => ids(section).size === data[section].length,
   );
   const routines = ids('routines');
+  const recurringWorkouts = ids('recurringWorkouts');
   const sessions = ids('sessions');
   const sessionExercises = ids('sessionExercises');
   const parentsExist =
     data.routineExercises.every((row) => routines.has(row.routine_id)) &&
     data.plannedWorkouts.every((row) => routines.has(row.routine_id)) &&
+    data.recurringWorkouts.every((row) => routines.has(row.routine_id)) &&
+    data.recurringWorkoutSkips.every((row) => recurringWorkouts.has(row.recurring_workout_id)) &&
     data.sessions.every((row) => routines.has(row.routine_id)) &&
     data.sessionExercises.every((row) => sessions.has(row.session_id)) &&
     data.sets.every((row) => sessionExercises.has(row.session_exercise_id));
@@ -214,7 +235,7 @@ function referencesError(
 }
 
 /**
- * Reads a backup file strictly: it must be a Trainly backup of a known version, every table
+ * Reads a backup file strictly: it must be a Trainly backup of a known version (1 or 2), every table
  * present with exactly the expected columns and types, and every reference resolvable.
  * The database's own rules (CHECK constraints, foreign keys) check the rest when importing.
  */
@@ -231,18 +252,26 @@ export function parseBackup(
   if (!isPlainObject(json) || json.app !== backupApp) {
     return { ok: false, error: 'notABackup' };
   }
-  if (json.version !== backupVersion) {
+  if (json.version !== backupVersion && json.version !== 1) {
     return { ok: false, error: 'unsupportedVersion' };
   }
+  const expectedSections =
+    json.version === 1
+      ? backupSections.filter((section) => !addedInVersion2.includes(section))
+      : backupSections;
   if (
     !hasExactKeys(json, ['app', 'version', 'exportedAt', 'data']) ||
     typeof json.exportedAt !== 'string' ||
     !isPlainObject(json.data) ||
-    !hasExactKeys(json.data, backupSections)
+    !hasExactKeys(json.data, expectedSections)
   ) {
     return { ok: false, error: 'invalidData' };
   }
-  const data = json.data;
+  // Older backups are read as if the newer tables were empty.
+  const data: Record<string, unknown> =
+    json.version === 1
+      ? { ...json.data, ...Object.fromEntries(addedInVersion2.map((section) => [section, []])) }
+      : json.data;
   for (const section of backupSections) {
     const rows = data[section];
     const { columns } = backupTables[section];
@@ -268,6 +297,7 @@ export type BackupSummary = {
   loggedSets: number;
   customExercises: number;
   plannedWorkouts: number;
+  weeklyPlans: number;
 };
 
 /** What the import confirmation shows. Archived routines don't count as routines. */
@@ -280,5 +310,6 @@ export function summarizeBackup(backup: Backup): BackupSummary {
     loggedSets: data.sets.filter((row) => row.status === 'completed').length,
     customExercises: data.customExercises.filter((row) => row.archived_at === null).length,
     plannedWorkouts: data.plannedWorkouts.length,
+    weeklyPlans: data.recurringWorkouts.length,
   };
 }

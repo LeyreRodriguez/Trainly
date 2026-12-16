@@ -13,7 +13,7 @@ import {
 } from '@/domain/training-summary';
 import {
   listCompletedSessionsBetween,
-  listPlannedWorkouts,
+  listScheduledWorkouts,
 } from '@/lib/database/repositories/planned-workout-repository';
 import { listActiveRoutines } from '@/lib/database/repositories/routine-repository';
 import {
@@ -59,7 +59,7 @@ export function useHomeSummary() {
           getInProgressSession(db),
           listCompletedWorkoutsSince(db, weekStart.toISOString()),
           listCompletedWorkoutStarts(db, streakStart.toISOString()),
-          listPlannedWorkouts(db, today, today),
+          listScheduledWorkouts(db, today, today),
           listCompletedSessionsBetween(db, dayStart.toISOString(), nextDayStart.toISOString()),
         ]);
 

@@ -62,6 +62,7 @@ export function BackupSection({ onDataReplaced }: BackupSectionProps) {
         t('settings.summary.sets', { count: summary.loggedSets }),
         t('settings.summary.customExercises', { count: summary.customExercises }),
         t('settings.summary.plannedWorkouts', { count: summary.plannedWorkouts }),
+        t('settings.summary.weeklyPlans', { count: summary.weeklyPlans }),
         '',
         t('settings.confirmMessage'),
       ].join('\n'),

@@ -20,6 +20,7 @@ import {
   monthOf,
 } from '@/domain/calendar';
 import { fromLocalDate, type LocalDate, toLocalDate } from '@/domain/local-date';
+import type { Weekday } from '@/domain/recurring-workout';
 import type { Routine } from '@/domain/routine';
 import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
@@ -40,7 +41,8 @@ export default function PlanningScreen() {
   const [selectedDate, setSelectedDate] = useState<LocalDate>(today);
   const [isPicking, setIsPicking] = useState(false);
   const [actionError, setActionError] = useState<string | null>(null);
-  const { state, reload, planWorkout, removePlannedWorkout } = usePlanningCalendar(month);
+  const { state, reload, planWorkout, planWeekly, removePlannedWorkout, endWeeklySeries } =
+    usePlanningCalendar(month);
 
   const dayName = new Intl.DateTimeFormat(i18n.language, { day: 'numeric', month: 'long' }).format(
     fromLocalDate(selectedDate),
@@ -64,13 +66,40 @@ export default function PlanningScreen() {
     }
   }
 
-  async function handlePick(routine: Routine) {
+  async function handlePick(routine: Routine, weekdays: Weekday[] | null) {
     setIsPicking(false);
-    const error = await planWorkout(routine.id, selectedDate);
+    const error = weekdays
+      ? await planWeekly(routine.id, weekdays, selectedDate)
+      : await planWorkout(routine.id, selectedDate);
     setActionError(error ? t(`calendar.errors.${error}`) : null);
   }
 
+  function showRemoveResult(ok: boolean) {
+    setActionError(ok ? null : t('calendar.errors.removeFailed'));
+  }
+
   function confirmRemove(event: Extract<DayEvent, { kind: 'planned' }>, name: string) {
+    const plan = event.plannedWorkout;
+    if (plan.recurringWorkoutId) {
+      // A weekly day: take out just this one, or stop the series from here on.
+      Alert.alert(
+        t('calendar.removeTitle', { date: dayName }),
+        t('calendar.removeWeeklyMessage', { name }),
+        [
+          { text: t('planning.cancel'), style: 'cancel' },
+          {
+            text: t('calendar.removeOnlyThisDay'),
+            onPress: () => void removePlannedWorkout(plan).then(showRemoveResult),
+          },
+          {
+            text: t('calendar.removeFromHereOn'),
+            style: 'destructive',
+            onPress: () => void endWeeklySeries(plan).then(showRemoveResult),
+          },
+        ],
+      );
+      return;
+    }
     Alert.alert(
       t('calendar.removeTitle', { date: dayName }),
       t('calendar.removeMessage', { name }),
@@ -80,9 +109,7 @@ export default function PlanningScreen() {
           text: t('calendar.removeConfirm'),
           style: 'destructive',
           onPress: () => {
-            void removePlannedWorkout(event.plannedWorkout.id).then((ok) =>
-              setActionError(ok ? null : t('calendar.errors.removeFailed')),
-            );
+            void removePlannedWorkout(plan).then(showRemoveResult);
           },
         },
       ],
@@ -200,7 +227,8 @@ export default function PlanningScreen() {
       <RoutinePickerModal
         visible={isPicking}
         routines={state.status === 'ready' ? state.data.routines : []}
-        onPick={(routine) => void handlePick(routine)}
+        date={selectedDate}
+        onPick={(routine, weekdays) => void handlePick(routine, weekdays)}
         onCreateRoutine={() => {
           setIsPicking(false);
           router.push('/planning/new');

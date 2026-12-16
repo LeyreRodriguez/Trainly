@@ -31,6 +31,8 @@ export function DayEventRow({ event, routine, onPress, onLongPress }: DayEventRo
       ? estimateRoutineMinutes(routine)
       : null;
   const exerciseCount = session?.exerciseCount ?? routine?.exercises.length ?? 0;
+  const isWeekly =
+    event.kind === 'planned' && event.plannedWorkout.recurringWorkoutId !== undefined;
   const details = [
     minutes === null
       ? null
@@ -38,6 +40,7 @@ export function DayEventRow({ event, routine, onPress, onLongPress }: DayEventRo
         ? t('calendar.durationMinutes', { minutes })
         : t('home.estimatedMinutes', { minutes }),
     t('planning.exerciseCount', { count: exerciseCount }),
+    isWeekly ? t('calendar.weekly') : null,
   ]
     .filter(Boolean)
     .join(' • ');
@@ -60,9 +63,12 @@ export function DayEventRow({ event, routine, onPress, onLongPress }: DayEventRo
         <ThemedText type="smallBold" numberOfLines={1}>
           {name}
         </ThemedText>
-        <ThemedText type="small" themeColor="textSecondary">
-          {details}
-        </ThemedText>
+        <View style={styles.detailsRow}>
+          {isWeekly && <Icon name={Icons.repeat} size={14} color="textSecondary" />}
+          <ThemedText type="small" themeColor="textSecondary" style={styles.details}>
+            {details}
+          </ThemedText>
+        </View>
       </View>
       <Icon
         name={isDone ? Icons.checkCircle : Icons.circle}
@@ -82,4 +88,6 @@ const styles = StyleSheet.create({
     borderRadius: Radius.large,
   },
   texts: { flex: 1, gap: 2 },
+  detailsRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  details: { flexShrink: 1 },
 });

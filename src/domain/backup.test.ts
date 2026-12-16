@@ -56,6 +56,17 @@ function sampleData(): Record<BackupSection, BackupRow[]> {
     plannedWorkouts: [
       { id: 'p1', routine_id: 'r1', scheduled_date: '2026-12-18', created_at: exportedAt },
     ],
+    recurringWorkouts: [
+      {
+        id: 'rw1',
+        routine_id: 'r1',
+        weekday: 1,
+        starts_on: '2026-12-14',
+        ends_on: null,
+        created_at: exportedAt,
+      },
+    ],
+    recurringWorkoutSkips: [{ id: 'sk1', recurring_workout_id: 'rw1', skipped_date: '2026-12-21' }],
     sessions: [
       {
         id: 's1',
@@ -150,7 +161,7 @@ describe('parseBackup rejects', () => {
   });
 
   it('another version', () => {
-    expect(parseChanged((json) => (json.version = 2))).toEqual({
+    expect(parseChanged((json) => (json.version = 3))).toEqual({
       ok: false,
       error: 'unsupportedVersion',
     });
@@ -178,6 +189,14 @@ describe('parseBackup rejects', () => {
   it.each<[string, (json: Record<string, any>) => void]>([
     ['a set of a missing exercise', (json) => (json.data.sets[0].session_exercise_id = 'nope')],
     ['a plan of a missing routine', (json) => (json.data.plannedWorkouts[0].routine_id = 'nope')],
+    [
+      'a weekly plan of a missing routine',
+      (json) => (json.data.recurringWorkouts[0].routine_id = 'nope'),
+    ],
+    [
+      'a skipped day of a missing series',
+      (json) => (json.data.recurringWorkoutSkips[0].recurring_workout_id = 'nope'),
+    ],
     ['repeated ids', (json) => (json.data.sets[1].id = 'w1')],
   ])('%s', (_, change) => {
     expect(parseChanged(change)).toEqual({ ok: false, error: 'brokenReferences' });
@@ -200,6 +219,37 @@ describe('summarizeBackup', () => {
       loggedSets: 1,
       customExercises: 1,
       plannedWorkouts: 1,
+      weeklyPlans: 1,
+    });
+  });
+});
+
+describe('version 1 backups (before weekly plans)', () => {
+  function versionOne() {
+    const json = JSON.parse(text());
+    json.version = 1;
+    delete json.data.recurringWorkouts;
+    delete json.data.recurringWorkoutSkips;
+    return json;
+  }
+
+  it('are still read, with no weekly plans', () => {
+    const result = parseBackup(JSON.stringify(versionOne()), catalogIds);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.backup.version).toBe(2);
+      expect(result.backup.data.recurringWorkouts).toEqual([]);
+      expect(result.backup.data.recurringWorkoutSkips).toEqual([]);
+      expect(result.backup.data.plannedWorkouts).toHaveLength(1);
+    }
+  });
+
+  it('must not contain the newer tables', () => {
+    const json = versionOne();
+    json.data.recurringWorkouts = [];
+    expect(parseBackup(JSON.stringify(json), catalogIds)).toEqual({
+      ok: false,
+      error: 'invalidData',
     });
   });
 });

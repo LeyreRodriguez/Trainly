@@ -6,6 +6,8 @@ export type PlannedWorkout = {
   routineId: Id;
   scheduledDate: LocalDate;
   createdAt: IsoDateTime;
+  /** Set when this day comes from a weekly series instead of a one-off plan. */
+  recurringWorkoutId?: Id;
 };
 
 export type PlanWorkoutError = 'invalidDate' | 'pastDate';
