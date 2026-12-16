@@ -17,6 +17,7 @@ import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { canRemoveSessionExercise } from '@/domain/session-editing';
+import type { MoveDirection } from '@/domain/reorder';
 import {
   type CompletedWorkoutSet,
   isWeightSet,
@@ -54,6 +55,10 @@ type ActiveWorkoutProps = {
   onAddSet: (sessionExerciseId: string, kind: SetKind) => Promise<EditWorkoutError | null>;
   onRemoveSet: (sessionExerciseId: string, setId: string) => Promise<EditWorkoutError | null>;
   onRemoveExercise: (sessionExerciseId: string) => Promise<EditWorkoutError | null>;
+  onMoveExercise: (
+    sessionExerciseId: string,
+    direction: MoveDirection,
+  ) => Promise<EditWorkoutError | null>;
   /** Opens the exercise picker. */
   onAddExercise: () => void;
   onFinish: () => void;
@@ -79,6 +84,7 @@ export function ActiveWorkout({
   onAddSet,
   onRemoveSet,
   onRemoveExercise,
+  onMoveExercise,
   onAddExercise,
   onFinish,
   onDiscard,
@@ -159,7 +165,7 @@ export function ActiveWorkout({
       <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
         <SessionHeader session={session} />
 
-        {session.exercises.map((exercise) => {
+        {session.exercises.map((exercise, exerciseIndex) => {
           const workingSets = exercise.sets.filter((set) => set.kind === 'working');
           const done = workingSets.filter((set) => set.status === 'completed').length;
           const exerciseName = formatExerciseName(exercise.exerciseName, t);
@@ -270,6 +276,16 @@ export function ActiveWorkout({
                     handleEditResult(await onRemoveSet(exercise.id, set.id))
                   }
                   onRemoveExercise={() => confirmRemoveExercise(exercise, exerciseName)}
+                  onMoveUp={
+                    exerciseIndex > 0
+                      ? async () => handleEditResult(await onMoveExercise(exercise.id, -1))
+                      : undefined
+                  }
+                  onMoveDown={
+                    exerciseIndex < session.exercises.length - 1
+                      ? async () => handleEditResult(await onMoveExercise(exercise.id, 1))
+                      : undefined
+                  }
                   onDone={() => setEditingId(null)}
                 />
               )}

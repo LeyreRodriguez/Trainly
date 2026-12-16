@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon, Icons } from '@/components/ui/icon';
 import { ListRow } from '@/components/ui/list-row';
@@ -23,6 +24,8 @@ type ExerciseBrowserProps = {
   renderTrailing?: (exercise: Exercise) => ReactNode;
   getAccessibilityLabel?: (exercise: Exercise, name: string) => string;
   contentPaddingBottom?: number;
+  /** Shows a "Crear ejercicio" button above the list. */
+  onCreateExercise?: () => void;
 };
 
 /** Lowercase without accents, so "presion" matches "Presión". */
@@ -41,6 +44,7 @@ export function ExerciseBrowser({
   renderTrailing,
   getAccessibilityLabel,
   contentPaddingBottom = Spacing.four,
+  onCreateExercise,
 }: ExerciseBrowserProps) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
@@ -96,6 +100,17 @@ export function ExerciseBrowser({
         keyExtractor={({ exercise }) => exercise.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.list, { paddingBottom: contentPaddingBottom }]}
+        ListHeaderComponent={
+          onCreateExercise ? (
+            <Button
+              variant="outline"
+              fullWidth
+              label={t('customExercise.createTitle')}
+              icon={<Icon name={Icons.plus} size={16} color="accent" />}
+              onPress={onCreateExercise}
+            />
+          ) : undefined
+        }
         ListEmptyComponent={
           <ThemedText type="small" themeColor="textSecondary">
             {normalizedQuery ? t('planning.noSearchResults') : t('train.noExercises')}
@@ -104,7 +119,11 @@ export function ExerciseBrowser({
         renderItem={({ item: { exercise, name } }) => (
           <ListRow
             title={name}
-            subtitle={t(`muscleGroups.${exercise.primaryMuscleGroup}`)}
+            subtitle={
+              exercise.name.kind === 'custom'
+                ? `${t(`muscleGroups.${exercise.primaryMuscleGroup}`)} · ${t('customExercise.ownTag')}`
+                : t(`muscleGroups.${exercise.primaryMuscleGroup}`)
+            }
             leading={<ExerciseThumbnail size={56} />}
             trailing={renderTrailing?.(exercise)}
             accessibilityLabel={getAccessibilityLabel?.(exercise, name)}

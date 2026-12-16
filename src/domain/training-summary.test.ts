@@ -4,6 +4,7 @@ import {
   dayPeriod,
   estimateRoutineMinutes,
   pickNextRoutine,
+  pickNextSession,
   startOfWeek,
   summarizeWeek,
   weekStreak,
@@ -155,5 +156,52 @@ describe('dayPeriod', () => {
     [2, 'evening'],
   ])('at %i:00 is %s', (hour, period) => {
     expect(dayPeriod(new Date(2026, 11, 16, hour))).toBe(period);
+  });
+});
+
+describe('pickNextSession', () => {
+  const legs = routine('legs');
+  const push = routine('push');
+  const pull = routine('pull');
+  const routines = [legs, push, pull];
+
+  it('prefers a workout planned for today', () => {
+    expect(pickNextSession(routines, 'legs', ['pull'], [])).toEqual({
+      routine: pull,
+      isPlannedToday: true,
+    });
+  });
+
+  it("skips today's plans that are already done and takes the next pending one", () => {
+    expect(pickNextSession(routines, 'legs', ['pull', 'legs'], ['pull'])).toEqual({
+      routine: legs,
+      isPlannedToday: true,
+    });
+  });
+
+  it('counts each finished workout against one plan only', () => {
+    expect(pickNextSession(routines, null, ['push', 'push'], ['push'])).toEqual({
+      routine: push,
+      isPlannedToday: true,
+    });
+  });
+
+  it('falls back to the rotation when every plan is done or nothing is planned', () => {
+    expect(pickNextSession(routines, 'legs', ['pull'], ['pull'])).toEqual({
+      routine: push,
+      isPlannedToday: false,
+    });
+    expect(pickNextSession(routines, 'pull', [], [])).toEqual({
+      routine: legs,
+      isPlannedToday: false,
+    });
+  });
+
+  it('skips plans of deleted routines and is null with no routines', () => {
+    expect(pickNextSession(routines, null, ['archived'], [])).toEqual({
+      routine: legs,
+      isPlannedToday: false,
+    });
+    expect(pickNextSession([], null, ['legs'], [])).toBeNull();
   });
 });

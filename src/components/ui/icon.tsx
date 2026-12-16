@@ -41,8 +41,11 @@ export const Icons = {
   checkCircle: { ios: 'checkmark.circle.fill', android: 'check_circle', web: 'check_circle' },
   chevronRight: { ios: 'chevron.right', android: 'chevron_right', web: 'chevron_right' },
   chevronDown: { ios: 'chevron.down', android: 'expand_more', web: 'expand_more' },
+  arrowUp: { ios: 'arrow.up', android: 'arrow_upward', web: 'arrow_upward' },
+  arrowDown: { ios: 'arrow.down', android: 'arrow_downward', web: 'arrow_downward' },
   chevronLeft: { ios: 'chevron.left', android: 'chevron_left', web: 'chevron_left' },
   dumbbell: { ios: 'dumbbell.fill', android: 'fitness_center', web: 'fitness_center' },
   pencil: { ios: 'pencil', android: 'edit', web: 'edit' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
+  settings: { ios: 'gearshape.fill', android: 'settings', web: 'settings' },
 } as const satisfies Record<string, IconName>;

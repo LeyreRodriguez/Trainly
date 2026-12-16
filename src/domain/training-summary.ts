@@ -74,6 +74,35 @@ export function weekStreak(workoutStarts: readonly IsoDateTime[], now: Date): nu
   return streak;
 }
 
+export type NextSession = { routine: Routine; isPlannedToday: boolean };
+
+/**
+ * What "Tu próxima sesión" shows: today's first planned workout that isn't done yet
+ * (a plan is done when a workout of that routine finished today); otherwise the rotation.
+ * Plans of routines that no longer exist are skipped.
+ */
+export function pickNextSession(
+  routines: readonly Routine[],
+  lastRoutineId: Id | null,
+  todaysPlannedRoutineIds: readonly Id[],
+  todaysCompletedRoutineIds: readonly Id[],
+): NextSession | null {
+  const completed = [...todaysCompletedRoutineIds];
+  for (const routineId of todaysPlannedRoutineIds) {
+    const doneIndex = completed.indexOf(routineId);
+    if (doneIndex !== -1) {
+      completed.splice(doneIndex, 1);
+      continue;
+    }
+    const routine = routines.find((candidate) => candidate.id === routineId);
+    if (routine) {
+      return { routine, isPlannedToday: true };
+    }
+  }
+  const routine = pickNextRoutine(routines, lastRoutineId);
+  return routine ? { routine, isPlannedToday: false } : null;
+}
+
 /** The routine after the last one trained, in list order; the first one otherwise. */
 export function pickNextRoutine(
   routines: readonly Routine[],

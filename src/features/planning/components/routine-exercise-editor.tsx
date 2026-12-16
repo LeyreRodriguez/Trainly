@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Icon, Icons } from '@/components/ui/icon';
+import { MoveButtons } from '@/components/ui/move-buttons';
 import { Stepper } from '@/components/ui/stepper';
 import { Radius, Spacing } from '@/constants/theme';
 import {
@@ -23,6 +24,10 @@ type RoutineExerciseEditorProps = {
   exerciseName: string;
   onChange: (draft: RoutineExerciseDraft) => void;
   onRemove: () => void;
+  /** Missing when the exercise is already first. */
+  onMoveUp?: () => void;
+  /** Missing when the exercise is already last. */
+  onMoveDown?: () => void;
 };
 
 /** Body of an expanded exercise card: its sets, targets, details and the remove button. */
@@ -31,6 +36,8 @@ export function RoutineExerciseEditor({
   exerciseName,
   onChange,
   onRemove,
+  onMoveUp,
+  onMoveDown,
 }: RoutineExerciseEditorProps) {
   const { t } = useTranslation();
   const theme = useTheme();
@@ -160,16 +167,19 @@ export function RoutineExerciseEditor({
         />
       </View>
 
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={t('planning.removeExercise', { name: exerciseName })}
-        onPress={onRemove}
-        style={styles.removeButton}>
-        <Icon name={Icons.trash} size={18} color="danger" />
-        <ThemedText type="smallBold" themeColor="danger">
-          {t('planning.remove')}
-        </ThemedText>
-      </Pressable>
+      <View style={styles.footer}>
+        <MoveButtons itemName={exerciseName} onMoveUp={onMoveUp} onMoveDown={onMoveDown} />
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={t('planning.removeExercise', { name: exerciseName })}
+          onPress={onRemove}
+          style={styles.removeButton}>
+          <Icon name={Icons.trash} size={18} color="danger" />
+          <ThemedText type="smallBold" themeColor="danger">
+            {t('planning.remove')}
+          </ThemedText>
+        </Pressable>
+      </View>
     </View>
   );
 }
@@ -257,6 +267,7 @@ const styles = StyleSheet.create({
     padding: 12,
     fontSize: 16,
   },
+  footer: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   removeButton: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -13,6 +13,21 @@ export type MuscleGroup =
   | 'core'
   | 'cardio';
 
+/** Every muscle group, in the order the app lists them. */
+export const muscleGroups: readonly MuscleGroup[] = [
+  'chest',
+  'back',
+  'shoulders',
+  'biceps',
+  'triceps',
+  'quads',
+  'hamstrings',
+  'glutes',
+  'calves',
+  'core',
+  'cardio',
+];
+
 /** How an exercise is logged: load and reps, or only time (treadmill, bike…). */
 export type ExerciseTracking = 'weightReps' | 'duration';
 

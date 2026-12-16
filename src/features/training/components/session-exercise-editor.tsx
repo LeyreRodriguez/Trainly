@@ -4,6 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
 import { Icon, Icons } from '@/components/ui/icon';
+import { MoveButtons } from '@/components/ui/move-buttons';
 import { Radius, Spacing } from '@/constants/theme';
 import { canAddSessionSet, canRemoveSessionSet } from '@/domain/session-editing';
 import type { SessionExercise, SetKind, WorkoutSet } from '@/domain/workout-session';
@@ -16,6 +17,10 @@ type SessionExerciseEditorProps = {
   onAddSet: (kind: SetKind) => void;
   onRemoveSet: (set: WorkoutSet) => void;
   onRemoveExercise: () => void;
+  /** Missing when the exercise is already first. */
+  onMoveUp?: () => void;
+  /** Missing when the exercise is already last. */
+  onMoveDown?: () => void;
   onDone: () => void;
 };
 
@@ -26,6 +31,8 @@ export function SessionExerciseEditor({
   onAddSet,
   onRemoveSet,
   onRemoveExercise,
+  onMoveUp,
+  onMoveDown,
   onDone,
 }: SessionExerciseEditorProps) {
   const { t } = useTranslation();
@@ -67,6 +74,13 @@ export function SessionExerciseEditor({
             onPress={() => onAddSet('warmup')}
           />
         )}
+      </View>
+
+      <View style={styles.moveRow}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('train.order')}
+        </ThemedText>
+        <MoveButtons itemName={exerciseName} onMoveUp={onMoveUp} onMoveDown={onMoveDown} />
       </View>
 
       <View style={styles.footer}>
@@ -166,6 +180,7 @@ const styles = StyleSheet.create({
   trashButton: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
   disabled: { opacity: 0.4 },
   addRow: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.two },
+  moveRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   footer: {
     flexDirection: 'row',
     alignItems: 'center',

@@ -29,6 +29,12 @@ function toExercise(row: ExerciseRow): Exercise {
   };
 }
 
+/** Every exercise, archived ones included (routines and history may still use them). */
+export async function listAllExercises(db: SQLiteDatabase): Promise<Exercise[]> {
+  const rows = await db.getAllAsync<ExerciseRow>('SELECT * FROM exercises');
+  return rows.map(toExercise);
+}
+
 export async function listActiveExercises(db: SQLiteDatabase): Promise<Exercise[]> {
   const rows = await db.getAllAsync<ExerciseRow>(
     'SELECT * FROM exercises WHERE archived_at IS NULL',
@@ -49,4 +55,24 @@ export async function getExercisesByIds(
     ...ids,
   );
   return new Map(rows.map((row) => [row.id, toExercise(row)]));
+}
+
+/** Inserts or updates an exercise (used for the ones you create). */
+export async function saveExercise(db: SQLiteDatabase, exercise: Exercise): Promise<void> {
+  await db.runAsync(
+    `INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group, tracking, archived_at)
+     VALUES (?, ?, ?, ?, ?, ?)
+     ON CONFLICT (id) DO UPDATE SET
+       name_kind = excluded.name_kind,
+       name_value = excluded.name_value,
+       primary_muscle_group = excluded.primary_muscle_group,
+       tracking = excluded.tracking,
+       archived_at = excluded.archived_at`,
+    exercise.id,
+    exercise.name.kind,
+    exerciseNameValue(exercise.name),
+    exercise.primaryMuscleGroup,
+    exercise.tracking,
+    exercise.archivedAt,
+  );
 }

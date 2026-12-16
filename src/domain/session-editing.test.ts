@@ -3,6 +3,7 @@ import {
   addSessionExercise,
   addSessionSet,
   canAddSessionSet,
+  moveSessionExercise,
   removeSessionExercise,
   removeSessionSet,
 } from './session-editing';
@@ -216,5 +217,27 @@ describe("cardio exercises in today's workout", () => {
     expect(added.sets.map((set) => set.kind)).toEqual(['working']);
     expect(canAddSessionSet(added, 'warmup')).toBe(false);
     expect(canAddSessionSet(added, 'working')).toBe(true);
+  });
+});
+
+describe('moveSessionExercise', () => {
+  it('swaps the exercise with its neighbour and renumbers positions', () => {
+    const [first, second] = session.exercises;
+    const result = moveSessionExercise(session, second.id, -1);
+
+    expect(
+      result.ok && result.session.exercises.map((exercise) => [exercise.id, exercise.position]),
+    ).toEqual([
+      [second.id, 0],
+      [first.id, 1],
+    ]);
+    expect(result.ok && result.session.exercises[0].sets).toBe(second.sets);
+  });
+
+  it('cannot move the first one up, the last one down or an unknown one', () => {
+    const [first, second] = session.exercises;
+    expect(moveSessionExercise(session, first.id, -1)).toEqual({ ok: false, error: 'notFound' });
+    expect(moveSessionExercise(session, second.id, 1)).toEqual({ ok: false, error: 'notFound' });
+    expect(moveSessionExercise(session, 'missing', 1)).toEqual({ ok: false, error: 'notFound' });
   });
 });

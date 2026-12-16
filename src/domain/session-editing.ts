@@ -1,5 +1,6 @@
 import type { Exercise } from './exercise';
 import type { Id } from './ids';
+import { type MoveDirection, moveItem } from './reorder';
 import { defaultDurationExercise, defaultRoutineExercise } from './routine-rules';
 import { maxWarmupSets, maxWorkingSets } from './routine-sets';
 import type { SessionExercise, SetKind, WorkoutSession, WorkoutSet } from './workout-session';
@@ -176,4 +177,19 @@ export function removeSessionExercise(
       ),
     },
   };
+}
+
+/** Moves an exercise of today's workout one place up or down. Logged sets go with it. */
+export function moveSessionExercise(
+  session: WorkoutSession,
+  sessionExerciseId: Id,
+  direction: MoveDirection,
+): SessionEditResult {
+  const ordered = [...session.exercises].sort((first, second) => first.position - second.position);
+  const index = ordered.findIndex((candidate) => candidate.id === sessionExerciseId);
+  const moved = index === -1 ? null : moveItem(ordered, index, direction);
+  if (!moved) {
+    return { ok: false, error: 'notFound' };
+  }
+  return { ok: true, session: { ...session, exercises: renumber(moved) } };
 }

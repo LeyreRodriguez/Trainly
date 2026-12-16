@@ -2,14 +2,19 @@ import { useFocusEffect } from 'expo-router';
 import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useState } from 'react';
 
-import type { Routine } from '@/domain/routine';
+import { toLocalDate } from '@/domain/local-date';
 import {
-  pickNextRoutine,
+  type NextSession,
+  pickNextSession,
   startOfWeek,
   summarizeWeek,
   type WeeklySummary,
   weekStreak,
 } from '@/domain/training-summary';
+import {
+  listCompletedSessionsBetween,
+  listPlannedWorkouts,
+} from '@/lib/database/repositories/planned-workout-repository';
 import { listActiveRoutines } from '@/lib/database/repositories/routine-repository';
 import {
   getLastCompletedRoutineId,
@@ -19,7 +24,7 @@ import {
 import { getInProgressSession } from '@/lib/database/repositories/workout-session-repository';
 
 export type HomeSummary = {
-  nextRoutine: Routine | null;
+  nextSession: NextSession | null;
   /** Routine name of the unfinished workout, if there is one. */
   inProgressRoutineName: string | null;
   week: WeeklySummary;
@@ -43,18 +48,30 @@ export function useHomeSummary() {
       const streakStart = new Date(weekStart);
       streakStart.setDate(streakStart.getDate() - streakLookbackWeeks * 7);
 
-      const [routines, lastRoutineId, inProgress, weekWorkouts, starts] = await Promise.all([
-        listActiveRoutines(db),
-        getLastCompletedRoutineId(db),
-        getInProgressSession(db),
-        listCompletedWorkoutsSince(db, weekStart.toISOString()),
-        listCompletedWorkoutStarts(db, streakStart.toISOString()),
-      ]);
+      const today = toLocalDate(now);
+      const dayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+      const nextDayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate() + 1);
+
+      const [routines, lastRoutineId, inProgress, weekWorkouts, starts, plans, sessionsToday] =
+        await Promise.all([
+          listActiveRoutines(db),
+          getLastCompletedRoutineId(db),
+          getInProgressSession(db),
+          listCompletedWorkoutsSince(db, weekStart.toISOString()),
+          listCompletedWorkoutStarts(db, streakStart.toISOString()),
+          listPlannedWorkouts(db, today, today),
+          listCompletedSessionsBetween(db, dayStart.toISOString(), nextDayStart.toISOString()),
+        ]);
 
       setState({
         status: 'ready',
         summary: {
-          nextRoutine: pickNextRoutine(routines, lastRoutineId),
+          nextSession: pickNextSession(
+            routines,
+            lastRoutineId,
+            plans.map((plan) => plan.routineId),
+            sessionsToday.map((session) => session.routineId),
+          ),
           inProgressRoutineName: inProgress?.routineName ?? null,
           week: summarizeWeek(weekWorkouts, now),
           streakWeeks: weekStreak(starts, now),

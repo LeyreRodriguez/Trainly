@@ -1,4 +1,5 @@
-import { useCallback, useState } from 'react';
+import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import type { TFunction } from 'i18next';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, Alert, Pressable, StyleSheet, View } from 'react-native';
@@ -73,12 +74,37 @@ export default function TrainScreen() {
     removeSet,
     addExercise,
     removeExercise,
+    moveExercise,
     finish,
     discard,
     saveToRoutine,
     reload,
   } = useWorkoutSession();
   const [tab, setTab] = useState<'routines' | 'exercises'>('routines');
+  const router = useRouter();
+  // Set by Inicio and the calendar to start a routine straight away.
+  const { startRoutineId } = useLocalSearchParams<{ startRoutineId?: string }>();
+
+  const handledStartRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!startRoutineId) {
+      handledStartRef.current = null;
+      return;
+    }
+    if (state.status === 'loading' || handledStartRef.current === startRoutineId) {
+      return;
+    }
+    handledStartRef.current = startRoutineId;
+    // Clear it first so it runs once. With a workout in progress, that one stays open.
+    router.setParams({ startRoutineId: undefined });
+    if (state.status === 'idle') {
+      const routine = state.routines.find((candidate) => candidate.id === startRoutineId);
+      if (routine) {
+        void start(routine);
+      }
+    }
+  }, [startRoutineId, state, router, start]);
   const [isAddingExercise, setIsAddingExercise] = useState(false);
   const closePicker = useCallback(() => setIsAddingExercise(false), []);
 
@@ -189,6 +215,7 @@ export default function TrainScreen() {
             onAddSet={addSet}
             onRemoveSet={removeSet}
             onRemoveExercise={removeExercise}
+            onMoveExercise={moveExercise}
             onAddExercise={() => setIsAddingExercise(true)}
             onFinish={() => void handleFinish()}
             onDiscard={() => void discard()}

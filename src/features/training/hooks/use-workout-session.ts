@@ -3,6 +3,7 @@ import { useSQLiteContext } from 'expo-sqlite';
 import { useCallback, useRef, useState } from 'react';
 
 import type { Exercise } from '@/domain/exercise';
+import type { MoveDirection } from '@/domain/reorder';
 import { createId, nowIso } from '@/domain/ids';
 import type { Routine } from '@/domain/routine';
 import {
@@ -14,6 +15,7 @@ import { updateRoutine } from '@/domain/routine-rules';
 import {
   addSessionExercise,
   addSessionSet,
+  moveSessionExercise,
   removeSessionExercise,
   removeSessionSet,
   type SessionEditError,
@@ -301,6 +303,16 @@ export function useWorkoutSession() {
     return applyEdit(removeSessionExercise(state.session, sessionExerciseId));
   }
 
+  async function moveExercise(
+    sessionExerciseId: string,
+    direction: MoveDirection,
+  ): Promise<EditWorkoutError | null> {
+    if (state.status !== 'active') {
+      return null;
+    }
+    return applyEdit(moveSessionExercise(state.session, sessionExerciseId, direction));
+  }
+
   // ---------- Finish ----------
 
   /**
@@ -392,6 +404,7 @@ export function useWorkoutSession() {
     removeSet,
     addExercise,
     removeExercise,
+    moveExercise,
     finish,
     discard,
     saveToRoutine,

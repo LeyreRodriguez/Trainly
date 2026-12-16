@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 
@@ -8,6 +8,7 @@ import { ScreenHeader } from '@/components/ui/screen-header';
 import { Radius } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
 import { ExerciseBrowser } from '@/features/exercises/components/exercise-browser';
+import { ExerciseFormModal } from '@/features/exercises/components/exercise-form-modal';
 import { useExerciseCatalog } from '@/features/exercises/hooks/use-exercise-catalog';
 import { useTheme } from '@/hooks/use-theme';
 
@@ -27,6 +28,7 @@ export function WorkoutExercisePicker({
   const { t } = useTranslation();
   const theme = useTheme();
   const catalog = useExerciseCatalog();
+  const [isCreating, setIsCreating] = useState(false);
 
   // Android back button closes the picker instead of leaving the screen.
   useEffect(() => {
@@ -52,6 +54,7 @@ export function WorkoutExercisePicker({
           <ExerciseBrowser
             exercises={catalog.exercises.filter((exercise) => !excludedIds.has(exercise.id))}
             showSearch
+            onCreateExercise={() => setIsCreating(true)}
             onPressExercise={onPick}
             getAccessibilityLabel={(_, exerciseName) =>
               t('planning.addExerciseNamed', { name: exerciseName })
@@ -70,6 +73,15 @@ export function WorkoutExercisePicker({
     <View style={styles.container}>
       <ScreenHeader title={t('train.addExercise')} onBack={onClose} />
       {renderBody()}
+      <ExerciseFormModal
+        visible={isCreating}
+        existing={catalog.status === 'success' ? catalog.exercises : []}
+        onClose={() => setIsCreating(false)}
+        onSaved={(exercise) => {
+          setIsCreating(false);
+          onPick(exercise);
+        }}
+      />
     </View>
   );
 }

@@ -124,7 +124,9 @@ export default function PlanningScreen() {
               event={event}
               routine={routine}
               onPress={
-                isPendingPlan && selectedDate === today ? () => router.push('/train') : undefined
+                isPendingPlan && selectedDate === today
+                  ? () => router.push({ pathname: '/train', params: { startRoutineId: routineId } })
+                  : undefined
               }
               onLongPress={
                 event.kind === 'planned' && isPendingPlan

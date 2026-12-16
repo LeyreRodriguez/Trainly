@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
@@ -7,6 +8,8 @@ import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
+
+import { SettingsModal } from '@/features/settings/components/settings-modal';
 
 import { BrandHeader } from '../components/brand-header';
 import { GreetingCard } from '../components/greeting-card';
@@ -19,6 +22,7 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { state, reload } = useHomeSummary();
+  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
 
   function renderContent() {
     switch (state.status) {
@@ -36,7 +40,7 @@ export default function HomeScreen() {
         return (
           <>
             <NextSessionCard
-              nextRoutine={summary.nextRoutine}
+              nextSession={summary.nextSession}
               inProgressRoutineName={summary.inProgressRoutineName}
             />
             <View style={styles.section}>
@@ -56,11 +60,16 @@ export default function HomeScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <BrandHeader />
+          <BrandHeader onOpenSettings={() => setIsSettingsOpen(true)} />
           <GreetingCard now={new Date()} />
           {renderContent()}
         </ScrollView>
       </SafeAreaView>
+      <SettingsModal
+        visible={isSettingsOpen}
+        onClose={() => setIsSettingsOpen(false)}
+        onDataReplaced={() => void reload()}
+      />
     </ThemedView>
   );
 }

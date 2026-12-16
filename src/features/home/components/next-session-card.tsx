@@ -9,19 +9,19 @@ import { Card } from '@/components/ui/card';
 import { homeHeroImage } from '@/components/ui/cover-images';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Spacing } from '@/constants/theme';
-import type { Routine } from '@/domain/routine';
-import { estimateRoutineMinutes } from '@/domain/training-summary';
+import { estimateRoutineMinutes, type NextSession } from '@/domain/training-summary';
 import { useTheme } from '@/hooks/use-theme';
 
 type NextSessionCardProps = {
-  nextRoutine: Routine | null;
+  nextSession: NextSession | null;
   inProgressRoutineName: string | null;
 };
 
-export function NextSessionCard({ nextRoutine, inProgressRoutineName }: NextSessionCardProps) {
+export function NextSessionCard({ nextSession, inProgressRoutineName }: NextSessionCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
   const router = useRouter();
+  const nextRoutine = nextSession?.routine ?? null;
 
   if (!inProgressRoutineName && !nextRoutine) {
     return (
@@ -49,7 +49,11 @@ export function NextSessionCard({ nextRoutine, inProgressRoutineName }: NextSess
       <HeroBackground />
 
       <ThemedText type="small" themeColor={isInProgress ? 'accent' : 'textSecondary'}>
-        {isInProgress ? t('home.workoutInProgress') : t('home.nextSession')}
+        {isInProgress
+          ? t('home.workoutInProgress')
+          : nextSession?.isPlannedToday
+            ? t('home.plannedToday')
+            : t('home.nextSession')}
       </ThemedText>
       <ThemedText style={styles.title} numberOfLines={2}>
         {inProgressRoutineName ?? nextRoutine?.name}
@@ -66,7 +70,7 @@ export function NextSessionCard({ nextRoutine, inProgressRoutineName }: NextSess
       )}
       <View style={styles.buttonRow}>
         <Button
-          label={isInProgress ? t('home.continueWorkout') : t('home.viewWorkout')}
+          label={isInProgress ? t('home.continueWorkout') : t('home.startWorkout')}
           icon={
             <Icon
               name={isInProgress ? Icons.play : Icons.arrowRight}
@@ -74,7 +78,12 @@ export function NextSessionCard({ nextRoutine, inProgressRoutineName }: NextSess
               color="textOnAccent"
             />
           }
-          onPress={() => router.push('/train')}
+          onPress={() =>
+            // With a workout in progress, Train opens it; otherwise it starts this routine.
+            isInProgress || !nextRoutine
+              ? router.push('/train')
+              : router.push({ pathname: '/train', params: { startRoutineId: nextRoutine.id } })
+          }
         />
       </View>
     </Card>

@@ -8,7 +8,7 @@ export function useRoutineCovers(): (routine: Routine) => RoutineCover {
   const catalog = useExerciseCatalog();
   const groupById = new Map(
     catalog.status === 'success'
-      ? catalog.exercises.map((exercise) => [exercise.id, exercise.primaryMuscleGroup])
+      ? [...catalog.byId.values()].map((exercise) => [exercise.id, exercise.primaryMuscleGroup])
       : [],
   );
 

@@ -22,6 +22,7 @@ import { Icon, Icons } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Radius, Spacing } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
+import { type MoveDirection, moveItem } from '@/domain/reorder';
 import { createId, nowIso } from '@/domain/ids';
 import type { Routine } from '@/domain/routine';
 import {
@@ -33,6 +34,7 @@ import {
   type RoutineValidationError,
 } from '@/domain/routine-rules';
 import { ExerciseBrowser } from '@/features/exercises/components/exercise-browser';
+import { ExerciseFormModal } from '@/features/exercises/components/exercise-form-modal';
 import { ExerciseThumbnail } from '@/features/exercises/components/exercise-thumbnail';
 import { useExerciseCatalog } from '@/features/exercises/hooks/use-exercise-catalog';
 import { useTheme } from '@/hooks/use-theme';
@@ -70,10 +72,12 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
   );
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
+  const [isCreatingExercise, setIsCreatingExercise] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const catalogExercises = catalog.status === 'success' ? catalog.exercises : [];
-  const exercisesById = new Map(catalogExercises.map((exercise) => [exercise.id, exercise]));
+  const exercisesById: ReadonlyMap<string, Exercise> =
+    catalog.status === 'success' ? catalog.byId : new Map();
   const addedIds = new Set(exercises.map((exercise) => exercise.exerciseId));
 
   // Android back button closes the picker instead of leaving the editor.
@@ -106,11 +110,22 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
     setExpandedId(exercise.id);
   }
 
+  /** A new exercise of yours goes straight into the routine. */
+  async function handleExerciseCreated(exercise: Exercise) {
+    setIsCreatingExercise(false);
+    await catalog.reload();
+    toggleExercise(exercise);
+  }
+
   /** Puts the edited copy of an exercise in place of the old one. */
   function replaceExercise(edited: RoutineExerciseDraft) {
     setExercises((current) =>
       current.map((exercise) => (exercise.exerciseId === edited.exerciseId ? edited : exercise)),
     );
+  }
+
+  function moveExercise(index: number, direction: MoveDirection) {
+    setExercises((current) => moveItem(current, index, direction) ?? current);
   }
 
   function removeExercise(exerciseId: string) {
@@ -160,6 +175,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
             <ExerciseBrowser
               exercises={catalogExercises}
               showSearch
+              onCreateExercise={() => setIsCreatingExercise(true)}
               onPressExercise={toggleExercise}
               getAccessibilityLabel={(exercise, exerciseName) =>
                 addedIds.has(exercise.id)
@@ -177,6 +193,12 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
               )}
             />
           )}
+          <ExerciseFormModal
+            visible={isCreatingExercise}
+            existing={catalogExercises}
+            onClose={() => setIsCreatingExercise(false)}
+            onSaved={(exercise) => void handleExerciseCreated(exercise)}
+          />
         </SafeAreaView>
       </ThemedView>
     );
@@ -241,13 +263,16 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
                         {label}
                       </ThemedText>
                       <ThemedText type="small" themeColor="textSecondary">
-                        {t('planning.exerciseSummary', {
-                          sets: draft.workingSets,
-                          min: draft.targetRepsMin,
-                          max: draft.targetRepsMax,
-                        })}
-                        {' · '}
-                        {formatDuration(draft.targetRestSeconds)}
+                        {draft.targetDurationSeconds !== null
+                          ? t('planning.cardioSummary', {
+                              count: draft.workingSets,
+                              minutes: Math.round(draft.targetDurationSeconds / 60),
+                            })
+                          : `${t('planning.exerciseSummary', {
+                              sets: draft.workingSets,
+                              min: draft.targetRepsMin,
+                              max: draft.targetRepsMax,
+                            })} · ${formatDuration(draft.targetRestSeconds)}`}
                       </ThemedText>
                     </View>
                     <Icon
@@ -262,6 +287,10 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
                       exerciseName={label}
                       onChange={replaceExercise}
                       onRemove={() => removeExercise(draft.exerciseId)}
+                      onMoveUp={index > 0 ? () => moveExercise(index, -1) : undefined}
+                      onMoveDown={
+                        index < exercises.length - 1 ? () => moveExercise(index, 1) : undefined
+                      }
                     />
                   )}
                 </Card>
