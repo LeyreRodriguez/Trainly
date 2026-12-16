@@ -35,6 +35,7 @@ export const Icons = {
   },
   trophy: { ios: 'trophy.fill', android: 'emoji_events', web: 'emoji_events' },
   arrowRight: { ios: 'arrow.right', android: 'arrow_forward', web: 'arrow_forward' },
+  arrowLeft: { ios: 'arrow.left', android: 'arrow_back', web: 'arrow_back' },
   play: { ios: 'play.fill', android: 'play_arrow', web: 'play_arrow' },
   search: { ios: 'magnifyingglass', android: 'search', web: 'search' },
   circle: { ios: 'circle', android: 'radio_button_unchecked', web: 'radio_button_unchecked' },

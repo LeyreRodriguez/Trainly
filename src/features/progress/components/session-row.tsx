@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, Icons } from '@/components/ui/icon';
 import { IconBadge } from '@/components/ui/icon-badge';
-import { Radius, Spacing } from '@/constants/theme';
+import { Radius } from '@/constants/theme';
 import { type CompletedSession, summarizeSession } from '@/domain/progress';
 import { useTheme } from '@/hooks/use-theme';
 import { formatVolume } from '@/lib/format/volume';

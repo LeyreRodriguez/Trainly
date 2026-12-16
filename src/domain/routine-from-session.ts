@@ -1,18 +1,20 @@
 import type { ExerciseName } from './exercise';
+import type { Id } from './ids';
 import type { Routine, RoutineExercise } from './routine';
 import { routineToDraft, type RoutineDraft, type RoutineExerciseDraft } from './routine-rules';
 import type { SessionExercise, SetKind, WorkoutSession } from './workout-session';
 
 /** How a kept exercise's set counts changed (positive = more sets than the routine). */
-export type SetCountChange = {
-  exerciseName: ExerciseName;
+/** Which exercise a change is about (the id tells apart two with the same name). */
+export type ChangedExercise = { exerciseId: Id; exerciseName: ExerciseName };
+
+export type SetCountChange = ChangedExercise & {
   warmupDelta: number;
   workingDelta: number;
 };
 
 /** A kept exercise whose rest was changed during the workout. */
-export type RestChange = {
-  exerciseName: ExerciseName;
+export type RestChange = ChangedExercise & {
   fromSeconds: number;
   toSeconds: number;
 };
@@ -26,7 +28,7 @@ export type RoutineChanges = {
   setChanges: SetCountChange[];
   restChanges: RestChange[];
   /** Kept exercises whose details were changed during the workout. */
-  notesChanges: ExerciseName[];
+  notesChanges: ChangedExercise[];
 };
 
 function countSets(exercise: SessionExercise, kind: SetKind): number {
@@ -116,7 +118,12 @@ export function diffSessionAgainstRoutine(
     const warmupDelta = countSets(sessionExercise, 'warmup') - routineExercise.warmupSets;
     const workingDelta = countSets(sessionExercise, 'working') - routineExercise.workingSets;
     if (warmupDelta !== 0 || workingDelta !== 0) {
-      setChanges.push({ exerciseName: sessionExercise.exerciseName, warmupDelta, workingDelta });
+      setChanges.push({
+        exerciseId: sessionExercise.exerciseId,
+        exerciseName: sessionExercise.exerciseName,
+        warmupDelta,
+        workingDelta,
+      });
     }
   }
 
@@ -124,6 +131,7 @@ export function diffSessionAgainstRoutine(
     routineExercise && routineExercise.targetRestSeconds !== sessionExercise.targetRestSeconds
       ? [
           {
+            exerciseId: sessionExercise.exerciseId,
             exerciseName: sessionExercise.exerciseName,
             fromSeconds: routineExercise.targetRestSeconds,
             toSeconds: sessionExercise.targetRestSeconds,
@@ -137,7 +145,7 @@ export function diffSessionAgainstRoutine(
       ({ sessionExercise, routineExercise }) =>
         routineExercise && (routineExercise.notes ?? null) !== (sessionExercise.notes ?? null),
     )
-    .map(({ sessionExercise }) => sessionExercise.exerciseName);
+    .map(({ sessionExercise: { exerciseId, exerciseName } }) => ({ exerciseId, exerciseName }));
 
   const changes: RoutineChanges = {
     addedExercises: pairs.length - kept.length,

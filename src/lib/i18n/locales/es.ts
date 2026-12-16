@@ -7,7 +7,6 @@ export const es = {
     progress: 'Progreso',
   },
   screens: {
-    home: 'Inicio',
     train: 'Entrenar',
     planning: 'Planificación',
     recovery: 'Recuperación',
@@ -25,7 +24,6 @@ export const es = {
     plannedToday: 'Planificado para hoy',
     workoutInProgress: 'Entrenamiento en curso',
     estimatedMinutes: '~{{minutes}} min',
-    viewWorkout: 'Ver entrenamiento',
     startWorkout: 'Empezar entrenamiento',
     continueWorkout: 'Continuar entrenamiento',
     noRoutinesTitle: 'Crea tu primera rutina',
@@ -277,9 +275,6 @@ export const es = {
   },
   planning: {
     newRoutine: 'Nueva rutina',
-    empty: 'Todavía no tienes rutinas',
-    emptyHint: 'Crea tu primera rutina para empezar a entrenar.',
-    loadError: 'No se han podido cargar las rutinas.',
     exerciseCount_one: '{{count}} ejercicio',
     exerciseCount_other: '{{count}} ejercicios',
     routineName: 'Nombre de la rutina',
@@ -511,7 +506,23 @@ export const es = {
     importPlaceholder: 'Pega aquí la copia de seguridad',
     import: 'Revisar e importar',
     restoreTitle: 'Deshacer la última importación',
-    restoreHint: 'Vuelve a los datos que tenías justo antes de importar.',
+    restoreHint:
+      'Vuelve a los datos que tenías justo antes de la última importación o del último borrado.',
+    deleteAll: {
+      section: 'Borrar datos',
+      hint: 'Borra tus rutinas, entrenos, planes, ejercicios propios y perfil de este móvil. El catálogo de ejercicios se queda.',
+      button: 'Borrar todos mis datos',
+      title: '¿Borrar todos tus datos?',
+      message:
+        'Se borrarán tus rutinas, tu historial de entrenos, tus planes, tus ejercicios propios y tu perfil. Antes de seguir, te recomendamos exportar una copia de seguridad.',
+      continue: 'Continuar',
+      confirmTitle: '¿Seguro?',
+      confirmMessage:
+        'La app quedará como recién instalada. Solo podrás recuperar tus datos con "Deshacer la última importación" o con una copia exportada.',
+      confirm: 'Borrar todo',
+      done: 'Tus datos se han borrado.',
+      failed: 'No se han podido borrar tus datos. No se ha cambiado nada.',
+    },
     restore: 'Restaurar datos anteriores',
     confirmTitle: 'Reemplazará tus datos actuales',
     confirmMessage:
@@ -579,6 +590,8 @@ export const es = {
     closeKeyboard: 'Cerrar el teclado',
     moveUp: 'Subir {{name}}',
     moveDown: 'Bajar {{name}}',
+    moveEarlier: 'Mover {{name}} antes',
+    moveLater: 'Mover {{name}} después',
     decrease: 'Reducir {{label}}',
     increase: 'Aumentar {{label}}',
   },

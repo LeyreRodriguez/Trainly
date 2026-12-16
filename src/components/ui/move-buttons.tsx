@@ -13,21 +13,37 @@ type MoveButtonsProps = {
   onMoveUp?: () => void;
   /** Missing when the item is already last. */
   onMoveDown?: () => void;
+  /** Horizontal for items laid out side by side (the workout carousel): ← →. */
+  direction?: 'vertical' | 'horizontal';
 };
 
-/** ↑ ↓ buttons to change an item's place in a list. Each one is disabled at its end. */
-export function MoveButtons({ itemName, onMoveUp, onMoveDown }: MoveButtonsProps) {
+/** ↑ ↓ (or ← →) buttons to change an item's place in a list. Each is disabled at its end. */
+export function MoveButtons({
+  itemName,
+  onMoveUp,
+  onMoveDown,
+  direction = 'vertical',
+}: MoveButtonsProps) {
   const { t } = useTranslation();
+  const horizontal = direction === 'horizontal';
   return (
     <View style={styles.container}>
       <MoveButton
-        icon={Icons.arrowUp}
-        label={t('common.moveUp', { name: itemName })}
+        icon={horizontal ? Icons.arrowLeft : Icons.arrowUp}
+        label={
+          horizontal
+            ? t('common.moveEarlier', { name: itemName })
+            : t('common.moveUp', { name: itemName })
+        }
         onPress={onMoveUp}
       />
       <MoveButton
-        icon={Icons.arrowDown}
-        label={t('common.moveDown', { name: itemName })}
+        icon={horizontal ? Icons.arrowRight : Icons.arrowDown}
+        label={
+          horizontal
+            ? t('common.moveLater', { name: itemName })
+            : t('common.moveDown', { name: itemName })
+        }
         onPress={onMoveDown}
       />
     </View>

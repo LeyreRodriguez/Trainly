@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Share, StyleSheet, TextInput } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, TextInput } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
 import { keyboardDoneBarId } from '@/components/ui/keyboard-done-bar';
@@ -9,6 +9,7 @@ import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { type Backup, summarizeBackup } from '@/domain/backup';
+import { useProfile } from '@/features/profile/profile-context';
 import { useTheme } from '@/hooks/use-theme';
 
 import { type ParsedImport, useBackup } from '../hooks/use-backup';
@@ -16,13 +17,16 @@ import { type ParsedImport, useBackup } from '../hooks/use-backup';
 type BackupSectionProps = {
   /** Called after an import, so the screens behind reload their data. */
   onDataReplaced: () => void;
+  /** Called after deleting all your data. */
+  onDataDeleted: () => void;
 };
 
 /** Backup of all your data: export, import and undo the last import. Shown inside Ajustes. */
-export function BackupSection({ onDataReplaced }: BackupSectionProps) {
+export function BackupSection({ onDataReplaced, onDataDeleted }: BackupSectionProps) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
-  const { isBusy, exportJson, parse, parseSafetyBackup, replaceWith } = useBackup();
+  const { isBusy, exportJson, parse, parseSafetyBackup, replaceWith, deleteAll } = useBackup();
+  const { reload: reloadProfile } = useProfile();
   const [importText, setImportText] = useState('');
   const [isExporting, setIsExporting] = useState(false);
 
@@ -83,6 +87,38 @@ export function BackupSection({ onDataReplaced }: BackupSectionProps) {
         },
       ],
     );
+  }
+
+  /** Two steps, so a single mistaken tap never deletes anything. */
+  function confirmDeleteAll() {
+    Alert.alert(t('settings.deleteAll.title'), t('settings.deleteAll.message'), [
+      { text: t('planning.cancel'), style: 'cancel' },
+      {
+        text: t('settings.deleteAll.continue'),
+        style: 'destructive',
+        onPress: () =>
+          Alert.alert(
+            t('settings.deleteAll.confirmTitle'),
+            t('settings.deleteAll.confirmMessage'),
+            [
+              { text: t('planning.cancel'), style: 'cancel' },
+              {
+                text: t('settings.deleteAll.confirm'),
+                style: 'destructive',
+                onPress: async () => {
+                  if (await deleteAll()) {
+                    await reloadProfile();
+                    onDataDeleted();
+                    Alert.alert(t('settings.deleteAll.done'));
+                  } else {
+                    Alert.alert(t('settings.deleteAll.failed'));
+                  }
+                },
+              },
+            ],
+          ),
+      },
+    ]);
   }
 
   return (
@@ -147,12 +183,33 @@ export function BackupSection({ onDataReplaced }: BackupSectionProps) {
           onPress={() => void handleImport(parseSafetyBackup())}
         />
       </Card>
+
+      <ThemedText type="smallBold" accessibilityRole="header">
+        {t('settings.deleteAll.section')}
+      </ThemedText>
+      <Card style={styles.card}>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('settings.deleteAll.hint')}
+        </ThemedText>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityHint={t('settings.deleteAll.hint')}
+          disabled={isBusy}
+          onPress={confirmDeleteAll}
+          style={styles.deleteRow}>
+          <Icon name={Icons.trash} size={18} color="danger" />
+          <ThemedText type="smallBold" themeColor="danger">
+            {t('settings.deleteAll.button')}
+          </ThemedText>
+        </Pressable>
+      </Card>
     </>
   );
 }
 
 const styles = StyleSheet.create({
   card: { gap: Spacing.two },
+  deleteRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two, minHeight: 44 },
   importInput: {
     minHeight: 120,
     maxHeight: 200,

@@ -184,3 +184,38 @@ describe('exercise equipment migration', () => {
     });
   });
 });
+
+describe('upgrading a database from before weekly plans', () => {
+  it('keeps your data and adds the new tables and columns', () => {
+    const db = new DatabaseSync(':memory:');
+    db.exec('PRAGMA foreign_keys = ON;');
+    const profileIndex = migrations.findIndex((sql) => sql.includes('CREATE TABLE profile'));
+    for (const migration of migrations.slice(0, profileIndex + 1)) {
+      db.exec(migration);
+    }
+    db.exec(
+      "INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group, tracking) VALUES ('c1', 'custom', 'Mine', 'back', 'weightReps')",
+    );
+    db.exec("UPDATE profile SET weekly_goal = 5, weight_unit = 'lb'");
+
+    for (const migration of migrations.slice(profileIndex + 1)) {
+      db.exec(migration);
+    }
+
+    expect(db.prepare("SELECT name_value, equipment FROM exercises WHERE id = 'c1'").get()).toEqual(
+      { name_value: 'Mine', equipment: null },
+    );
+    expect(db.prepare('SELECT weekly_goal, weight_unit FROM profile').get()).toEqual({
+      weekly_goal: 5,
+      weight_unit: 'lb',
+    });
+    expect(
+      db
+        .prepare(
+          "SELECT count(*) AS n FROM exercises WHERE name_kind = 'catalog' AND equipment IS NULL",
+        )
+        .get(),
+    ).toEqual({ n: 0 });
+    expect(db.prepare('SELECT count(*) AS n FROM recurring_workouts').get()).toEqual({ n: 0 });
+  });
+});

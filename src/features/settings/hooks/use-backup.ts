@@ -10,6 +10,7 @@ import {
 } from '@/domain/backup';
 import { nowIso } from '@/domain/ids';
 import {
+  deleteAllUserData,
   listCatalogExerciseIds,
   readBackupData,
   replaceAllData,
@@ -58,5 +59,23 @@ export function useBackup() {
     }
   }
 
-  return { isBusy, exportJson, parse, parseSafetyBackup, replaceWith };
+  /**
+   * Keeps a copy of the current data (so "Deshacer la última importación" can bring it back),
+   * then deletes it all. Returns false if anything failed.
+   */
+  async function deleteAll(): Promise<boolean> {
+    setIsBusy(true);
+    try {
+      await saveSafetyBackup(await exportJson());
+      await deleteAllUserData(db);
+      return true;
+    } catch {
+      console.error('Failed to delete data');
+      return false;
+    } finally {
+      setIsBusy(false);
+    }
+  }
+
+  return { isBusy, exportJson, parse, parseSafetyBackup, replaceWith, deleteAll };
 }

@@ -15,7 +15,7 @@ import type { Routine } from '@/domain/routine';
 import type { RoutineChanges } from '@/domain/routine-from-session';
 import { useTheme } from '@/hooks/use-theme';
 import { formatDuration } from '@/lib/format/duration';
-import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { formatExerciseLabel } from '@/lib/i18n/exercise-name';
 
 import { ActiveWorkout } from '../components/active-workout';
 import { ExerciseLibrary } from '../components/exercise-library';
@@ -41,14 +41,18 @@ function describeRoutineChanges(changes: RoutineChanges, t: TFunction): string {
   for (const change of changes.restChanges) {
     lines.push(
       t('train.routineChanges.rest', {
-        name: formatExerciseName(change.exerciseName, t),
+        name: formatExerciseLabel(change.exerciseId, change.exerciseName, t),
         from: formatDuration(change.fromSeconds),
         to: formatDuration(change.toSeconds),
       }),
     );
   }
-  for (const name of changes.notesChanges) {
-    lines.push(t('train.routineChanges.notes', { name: formatExerciseName(name, t) }));
+  for (const change of changes.notesChanges) {
+    lines.push(
+      t('train.routineChanges.notes', {
+        name: formatExerciseLabel(change.exerciseId, change.exerciseName, t),
+      }),
+    );
   }
   for (const change of changes.setChanges) {
     const parts: string[] = [];
@@ -68,7 +72,9 @@ function describeRoutineChanges(changes: RoutineChanges, t: TFunction): string {
         }),
       );
     }
-    lines.push(`${formatExerciseName(change.exerciseName, t)}: ${parts.join(', ')}`);
+    lines.push(
+      `${formatExerciseLabel(change.exerciseId, change.exerciseName, t)}: ${parts.join(', ')}`,
+    );
   }
   return lines.join('\n');
 }

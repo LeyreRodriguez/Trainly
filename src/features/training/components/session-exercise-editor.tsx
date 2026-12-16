@@ -120,7 +120,12 @@ export function SessionExerciseEditor({
         <ThemedText type="small" themeColor="textSecondary">
           {t('train.order')}
         </ThemedText>
-        <MoveButtons itemName={exerciseName} onMoveUp={onMoveUp} onMoveDown={onMoveDown} />
+        <MoveButtons
+          itemName={exerciseName}
+          onMoveUp={onMoveUp}
+          onMoveDown={onMoveDown}
+          direction="horizontal"
+        />
       </View>
 
       <View style={styles.footer}>

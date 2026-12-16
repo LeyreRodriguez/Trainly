@@ -119,7 +119,12 @@ describe('diffSessionAgainstRoutine', () => {
     };
 
     expect(diffSessionAgainstRoutine(routine, changed)?.setChanges).toEqual([
-      { exerciseName: squat.exerciseName, warmupDelta: -1, workingDelta: 2 },
+      {
+        exerciseId: squat.exerciseId,
+        exerciseName: squat.exerciseName,
+        warmupDelta: -1,
+        workingDelta: 2,
+      },
     ]);
   });
 
@@ -145,7 +150,12 @@ describe('rest changed during the workout', () => {
     const changed = { ...session, exercises: [{ ...squat, targetRestSeconds: 180 }, hipThrust] };
 
     expect(diffSessionAgainstRoutine(routine, changed)?.restChanges).toEqual([
-      { exerciseName: squat.exerciseName, fromSeconds: squat.targetRestSeconds, toSeconds: 180 },
+      {
+        exerciseId: squat.exerciseId,
+        exerciseName: squat.exerciseName,
+        fromSeconds: squat.targetRestSeconds,
+        toSeconds: 180,
+      },
     ]);
     expect(sessionToRoutineDraft(routine, changed).exercises[0].targetRestSeconds).toBe(180);
   });
@@ -160,7 +170,9 @@ describe('details changed during the workout', () => {
       exercises: [{ ...squat, notes: 'Pausa de 2 s abajo' }, hipThrust],
     };
 
-    expect(diffSessionAgainstRoutine(routine, changed)?.notesChanges).toEqual([squat.exerciseName]);
+    expect(diffSessionAgainstRoutine(routine, changed)?.notesChanges).toEqual([
+      { exerciseId: squat.exerciseId, exerciseName: squat.exerciseName },
+    ]);
     expect(sessionToRoutineDraft(routine, changed).exercises[0].notes).toBe('Pausa de 2 s abajo');
   });
 });

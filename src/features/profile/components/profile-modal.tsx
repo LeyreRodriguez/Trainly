@@ -109,6 +109,10 @@ export function ProfileModal({ visible, onClose, onDataReplaced }: ProfileModalP
             profile={profile}
             onChange={(changes) => void save(changes)}
             onDataReplaced={onDataReplaced}
+            onDataDeleted={() => {
+              onDataReplaced();
+              onClose();
+            }}
           />
         );
       case 'help':
@@ -305,10 +309,12 @@ function SettingsPage({
   profile,
   onChange,
   onDataReplaced,
+  onDataDeleted,
 }: {
   profile: Profile;
   onChange: (changes: Partial<Profile>) => void;
   onDataReplaced: () => void;
+  onDataDeleted: () => void;
 }) {
   const { t } = useTranslation();
   return (
@@ -339,7 +345,7 @@ function SettingsPage({
           {t('settings.unitsHint')}
         </ThemedText>
       </Card>
-      <BackupSection onDataReplaced={onDataReplaced} />
+      <BackupSection onDataReplaced={onDataReplaced} onDataDeleted={onDataDeleted} />
     </>
   );
 }

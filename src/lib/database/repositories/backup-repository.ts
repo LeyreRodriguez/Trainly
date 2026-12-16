@@ -59,3 +59,20 @@ export async function replaceAllData(db: SQLiteDatabase, backup: Backup): Promis
     }
   });
 }
+
+/**
+ * Deletes all your data in one transaction (and resets your profile to the defaults), so the
+ * app is as if just installed. The schema and the exercise catalog stay.
+ */
+export async function deleteAllUserData(db: SQLiteDatabase): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    // Children first, so no foreign key is left pointing to a deleted row.
+    for (const section of [...backupSections].reverse()) {
+      const { table } = backupTables[section];
+      const where = section === 'customExercises' ? " WHERE name_kind = 'custom'" : '';
+      await db.runAsync(`DELETE FROM ${table}${where}`);
+    }
+    await db.runAsync('DELETE FROM profile');
+    await db.runAsync('INSERT INTO profile (id) VALUES (1)');
+  });
+}
