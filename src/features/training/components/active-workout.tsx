@@ -37,6 +37,7 @@ import { ExerciseNotes } from './exercise-notes';
 import { SessionExerciseEditor } from './session-exercise-editor';
 import { SessionHeader } from './session-header';
 import { setColumns, SetRow } from './set-row';
+import { useWeightUnit } from '@/features/profile/profile-context';
 
 type ActiveWorkoutProps = {
   session: WorkoutSession;
@@ -90,6 +91,7 @@ export function ActiveWorkout({
   onDiscard,
 }: ActiveWorkoutProps) {
   const { t } = useTranslation();
+  const weightUnit = useWeightUnit();
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
   /** The exercise whose sets are being edited, if any. */
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -219,7 +221,7 @@ export function ActiveWorkout({
                     <ColumnTitle style={setColumns.value}>{t('set.minutes')}</ColumnTitle>
                   ) : (
                     <>
-                      <ColumnTitle style={setColumns.value}>{t('set.weightUnit')}</ColumnTitle>
+                      <ColumnTitle style={setColumns.value}>{weightUnit}</ColumnTitle>
                       <ColumnTitle style={setColumns.value}>{t('set.reps')}</ColumnTitle>
                       <ColumnTitle style={setColumns.rpe}>RPE</ColumnTitle>
                     </>

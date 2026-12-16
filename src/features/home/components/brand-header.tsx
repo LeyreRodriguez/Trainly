@@ -5,17 +5,17 @@ import { ThemedText } from '@/components/themed-text';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Spacing } from '@/constants/theme';
 
-type BrandHeaderProps = { onOpenSettings: () => void };
+type BrandHeaderProps = { onOpenProfile: () => void };
 
-export function BrandHeader({ onOpenSettings }: BrandHeaderProps) {
+export function BrandHeader({ onOpenProfile }: BrandHeaderProps) {
   const { t } = useTranslation();
 
   return (
     <View style={styles.container}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={t('settings.title')}
-        onPress={onOpenSettings}
+        accessibilityLabel={t('profile.openLabel')}
+        onPress={onOpenProfile}
         hitSlop={8}
         style={styles.settings}>
         <Icon name={Icons.settings} size={24} color="textSecondary" />

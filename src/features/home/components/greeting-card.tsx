@@ -7,9 +7,9 @@ import { Icons } from '@/components/ui/icon';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { dayPeriod } from '@/domain/training-summary';
 
-type GreetingCardProps = { now: Date };
+type GreetingCardProps = { now: Date; displayName: string | null };
 
-export function GreetingCard({ now }: GreetingCardProps) {
+export function GreetingCard({ now, displayName }: GreetingCardProps) {
   const { t, i18n } = useTranslation();
   const date = new Intl.DateTimeFormat(i18n.language, {
     weekday: 'long',
@@ -21,7 +21,14 @@ export function GreetingCard({ now }: GreetingCardProps) {
     <Card style={styles.card}>
       <IconBadge name={Icons.calendar} size={44} />
       <View style={styles.texts}>
-        <ThemedText type="smallBold">{t(`home.greeting.${dayPeriod(now)}`)}</ThemedText>
+        <ThemedText type="smallBold">
+          {displayName
+            ? t('home.greetingNamed', {
+                greeting: t(`home.greeting.${dayPeriod(now)}`),
+                name: displayName,
+              })
+            : t(`home.greeting.${dayPeriod(now)}`)}
+        </ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
           {t('home.today', { date })}
         </ThemedText>

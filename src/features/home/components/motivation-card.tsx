@@ -4,14 +4,29 @@ import { StyleSheet, View } from 'react-native';
 import { ThemedText } from '@/components/themed-text';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
+import { weeklyGoalProgress } from '@/domain/profile';
 import { useTheme } from '@/hooks/use-theme';
 
-type MotivationCardProps = { sessionsThisWeek: number };
+type MotivationCardProps = { sessionsThisWeek: number; weeklyGoal: number };
 
-export function MotivationCard({ sessionsThisWeek }: MotivationCardProps) {
+/** This week against your weekly goal (set in Perfil › Mis objetivos). */
+export function MotivationCard({ sessionsThisWeek, weeklyGoal }: MotivationCardProps) {
   const { t } = useTranslation();
   const theme = useTheme();
-  const hasTrained = sessionsThisWeek > 0;
+  const progress = weeklyGoalProgress(sessionsThisWeek, weeklyGoal);
+
+  const title = progress.reached
+    ? t('home.goalReachedTitle')
+    : progress.done > 0
+      ? t('home.motivationTitle')
+      : t('home.startWeekTitle');
+  const text = progress.reached
+    ? t('home.goalReachedText', { count: progress.done })
+    : t('home.goalRemaining', {
+        count: progress.remaining,
+        done: progress.done,
+        goal: progress.goal,
+      });
 
   return (
     <View
@@ -21,13 +36,9 @@ export function MotivationCard({ sessionsThisWeek }: MotivationCardProps) {
       ]}>
       <Icon name={Icons.trophy} size={28} color="accent" />
       <View style={styles.texts}>
-        <ThemedText type="smallBold">
-          {hasTrained ? t('home.motivationTitle') : t('home.startWeekTitle')}
-        </ThemedText>
+        <ThemedText type="smallBold">{title}</ThemedText>
         <ThemedText type="small" themeColor="textSecondary">
-          {hasTrained
-            ? t('home.motivationText', { count: sessionsThisWeek })
-            : t('home.startWeekHint')}
+          {text}
         </ThemedText>
       </View>
     </View>

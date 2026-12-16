@@ -48,4 +48,6 @@ export const Icons = {
   pencil: { ios: 'pencil', android: 'edit', web: 'edit' },
   info: { ios: 'info.circle', android: 'info', web: 'info' },
   settings: { ios: 'gearshape.fill', android: 'settings', web: 'settings' },
+  star: { ios: 'star.fill', android: 'star', web: 'star' },
+  person: { ios: 'person.fill', android: 'person', web: 'person' },
 } as const satisfies Record<string, IconName>;

@@ -6,6 +6,7 @@ import { StatTile } from '@/components/ui/stat-tile';
 import { Spacing } from '@/constants/theme';
 import type { WeeklySummary } from '@/domain/training-summary';
 import { formatVolume } from '@/lib/format/volume';
+import { useWeightUnit } from '@/features/profile/profile-context';
 
 type SummaryGridProps = {
   week: WeeklySummary;
@@ -14,6 +15,7 @@ type SummaryGridProps = {
 
 export function SummaryGrid({ week, streakWeeks }: SummaryGridProps) {
   const { t, i18n } = useTranslation();
+  const unit = useWeightUnit();
   const totalMinutes = Math.round(week.trainedSeconds / 60);
   const hours = Math.floor(totalMinutes / 60);
   const minutes = totalMinutes % 60;
@@ -30,7 +32,7 @@ export function SummaryGrid({ week, streakWeeks }: SummaryGridProps) {
         />
         <StatTile
           icon={Icons.chart}
-          value={formatVolume(week.volumeKg, i18n.language)}
+          value={formatVolume(week.volumeKg, i18n.language, unit)}
           label={t('home.stats.volume')}
         />
       </View>

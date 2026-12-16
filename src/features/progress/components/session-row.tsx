@@ -10,6 +10,7 @@ import { useTheme } from '@/hooks/use-theme';
 import { formatVolume } from '@/lib/format/volume';
 
 import { formatShortDate, formatTrainedTime } from '../format';
+import { useWeightUnit } from '@/features/profile/profile-context';
 
 type SessionRowProps = {
   session: CompletedSession;
@@ -19,12 +20,13 @@ type SessionRowProps = {
 /** One finished workout in a list: date, routine, duration, volume and sets. */
 export function SessionRow({ session, onPress }: SessionRowProps) {
   const { t, i18n } = useTranslation();
+  const unit = useWeightUnit();
   const theme = useTheme();
   const summary = summarizeSession(session);
   const date = formatShortDate(new Date(session.startedAt), i18n.language);
   const meta = [
     formatTrainedTime(summary.durationSeconds, t),
-    formatVolume(summary.volumeKg, i18n.language),
+    formatVolume(summary.volumeKg, i18n.language, unit),
     t('progress.setCount', { count: summary.completedSets }),
   ].join(' · ');
 

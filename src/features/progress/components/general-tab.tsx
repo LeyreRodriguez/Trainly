@@ -14,6 +14,7 @@ import { formatVolume } from '@/lib/format/volume';
 
 import { formatShortDate, formatTrainedTime } from '../format';
 import { SessionRow } from './session-row';
+import { useWeightUnit } from '@/features/profile/profile-context';
 
 const recentSessionsShown = 5;
 
@@ -24,12 +25,13 @@ type GeneralTabProps = {
 
 export function GeneralTab({ sessions, now }: GeneralTabProps) {
   const { t, i18n } = useTranslation();
+  const unit = useWeightUnit();
   const router = useRouter();
   const weeks = weeklyVolume(sessions, now);
   const stats = overallStats(sessions, now);
   const thisWeek = weeks[weeks.length - 1].volumeKg;
   const bestWeek = Math.max(...weeks.map((week) => week.volumeKg));
-  const format = (volumeKg: number) => formatVolume(volumeKg, i18n.language);
+  const format = (volumeKg: number) => formatVolume(volumeKg, i18n.language, unit);
 
   return (
     <View style={styles.container}>

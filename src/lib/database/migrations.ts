@@ -326,6 +326,23 @@ INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group, tracking
 ON CONFLICT (id) DO NOTHING;
 `;
 
+/**
+ * Your local profile and preferences: one row (id = 1) with typed columns, so the database
+ * itself rejects invalid values. Created with the defaults.
+ */
+const profileSchema = `
+CREATE TABLE profile (
+  id INTEGER PRIMARY KEY NOT NULL CHECK (id = 1),
+  display_name TEXT CHECK (display_name IS NULL OR length(display_name) BETWEEN 1 AND 40),
+  training_level TEXT NOT NULL DEFAULT 'intermediate'
+    CHECK (training_level IN ('beginner', 'intermediate', 'advanced')),
+  weekly_goal INTEGER NOT NULL DEFAULT 3 CHECK (weekly_goal BETWEEN 1 AND 7),
+  language TEXT NOT NULL DEFAULT 'system' CHECK (language IN ('system', 'es', 'en')),
+  weight_unit TEXT NOT NULL DEFAULT 'kg' CHECK (weight_unit IN ('kg', 'lb'))
+);
+INSERT INTO profile (id) VALUES (1);
+`;
+
 /** Ordered list of migrations. Never edit one that has shipped: add a new one instead. */
 export const migrations: readonly string[] = [
   initialSchema,
@@ -335,6 +352,7 @@ export const migrations: readonly string[] = [
   exerciseCatalogExpansion,
   machineVariantsSeed,
   durationTrackingSchema,
+  profileSchema,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {

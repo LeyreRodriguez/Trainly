@@ -15,6 +15,7 @@ import { formatWeight } from '@/lib/format/weight';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import { formatShortDate } from '../format';
+import { useWeightUnit } from '@/features/profile/profile-context';
 
 type StrengthTabProps = {
   sessions: CompletedSession[];
@@ -22,6 +23,7 @@ type StrengthTabProps = {
 
 export function StrengthTab({ sessions }: StrengthTabProps) {
   const { t, i18n } = useTranslation();
+  const unit = useWeightUnit();
   const exercises = trainedExercises(sessions);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
@@ -39,7 +41,7 @@ export function StrengthTab({ sessions }: StrengthTabProps) {
   const selected = exercises.find((exercise) => exercise.exerciseId === selectedId) ?? exercises[0];
   const name = formatExerciseName(selected.exerciseName, t);
   const progress = exerciseProgress(sessions, selected.exerciseId);
-  const weight = (value: number) => formatWeight(value, i18n.language);
+  const weight = (value: number) => formatWeight(value, i18n.language, unit);
   const lastPoint = progress.points[progress.points.length - 1];
 
   return (
@@ -93,7 +95,7 @@ export function StrengthTab({ sessions }: StrengthTabProps) {
         />
         <StatTile
           icon={Icons.chart}
-          value={formatVolume(progress.totalVolumeKg, i18n.language)}
+          value={formatVolume(progress.totalVolumeKg, i18n.language, unit)}
           label={t('progress.totalVolume')}
         />
       </View>

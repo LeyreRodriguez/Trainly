@@ -14,7 +14,7 @@ function isSupportedLanguage(code: string | null | undefined): code is Supported
   return supportedLanguages.some((language) => language === code);
 }
 
-function getDeviceLanguage(): SupportedLanguage {
+export function getDeviceLanguage(): SupportedLanguage {
   const deviceLanguage = getLocales()[0]?.languageCode;
   return isSupportedLanguage(deviceLanguage) ? deviceLanguage : fallbackLanguage;
 }
@@ -28,5 +28,13 @@ void i18n.use(initReactI18next).init({
   fallbackLng: fallbackLanguage,
   interpolation: { escapeValue: false },
 });
+
+/** Uses the language chosen in Ajustes, or the phone's for "system". */
+export function applyLanguagePreference(preference: 'system' | SupportedLanguage): void {
+  const language = preference === 'system' ? getDeviceLanguage() : preference;
+  if (i18n.language !== language) {
+    void i18n.changeLanguage(language);
+  }
+}
 
 export default i18n;

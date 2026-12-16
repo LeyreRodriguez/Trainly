@@ -12,6 +12,8 @@ import type { SetInput } from '@/domain/workout-session-rules';
 import { useTheme } from '@/hooks/use-theme';
 
 import type { LogSetError } from '../hooks/use-workout-session';
+import { useWeightUnit } from '@/features/profile/profile-context';
+import { formatWeightInput, fromDisplayWeight } from '@/lib/format/weight';
 
 /** Column widths shared with the table header in ActiveWorkout. */
 export const setColumns = StyleSheet.create({
@@ -37,10 +39,13 @@ function parseNumber(text: string): number | null {
 export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
   const { t } = useTranslation();
   const theme = useTheme();
+  const unit = useWeightUnit();
   const completed = isWeightSet(set) ? set : null;
   const isWarmup = set.kind === 'warmup';
 
-  const [weightText, setWeightText] = useState(completed ? String(completed.weightKg) : '');
+  const [weightText, setWeightText] = useState(
+    completed ? formatWeightInput(completed.weightKg, unit) : '',
+  );
   const [repsText, setRepsText] = useState(completed ? String(completed.reps) : '');
   const [rpe, setRpe] = useState<Rpe | null>(completed?.rpe ?? null);
   const [isRpeOpen, setIsRpeOpen] = useState(false);
@@ -48,14 +53,19 @@ export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
   const [isSaving, setIsSaving] = useState(false);
 
   async function handleComplete() {
-    const weightKg = parseNumber(weightText) ?? previousSet?.weightKg ?? Number.NaN;
+    // Typed in the chosen unit, stored in kg.
+    const typedWeight = parseNumber(weightText);
+    const weightKg =
+      typedWeight === null
+        ? (previousSet?.weightKg ?? Number.NaN)
+        : fromDisplayWeight(typedWeight, unit);
     const reps = parseNumber(repsText) ?? previousSet?.reps ?? Number.NaN;
     setIsSaving(true);
     const result = await onLog({ weightKg, reps, rpe });
     setIsSaving(false);
     setError(result);
     if (result === null) {
-      setWeightText(String(weightKg));
+      setWeightText(formatWeightInput(weightKg, unit));
       setRepsText(String(reps));
       setIsRpeOpen(false);
     }
@@ -89,9 +99,9 @@ export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
             onChangeText={setWeightText}
             editable={!completed}
             keyboardType="decimal-pad"
-            placeholder={previousSet ? String(previousSet.weightKg) : '0'}
+            placeholder={previousSet ? formatWeightInput(previousSet.weightKg, unit) : '0'}
             placeholderTextColor={theme.textSecondary}
-            accessibilityLabel={t('set.weightLabel', { label })}
+            accessibilityLabel={t('set.weightLabel', { label, unit })}
             style={inputStyle}
           />
         </View>

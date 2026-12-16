@@ -21,6 +21,7 @@ import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import { formatLongDate, formatTrainedTime } from '../format';
 import { useSessionDetail } from '../hooks/use-session-detail';
+import { useWeightUnit } from '@/features/profile/profile-context';
 
 /** Read-only detail of a finished workout. */
 export default function SessionDetailScreen() {
@@ -64,6 +65,7 @@ export default function SessionDetailScreen() {
 
 function SessionDetail({ session }: { session: CompletedSession }) {
   const { t, i18n } = useTranslation();
+  const unit = useWeightUnit();
   const summary = summarizeSession(session);
 
   return (
@@ -80,7 +82,7 @@ function SessionDetail({ session }: { session: CompletedSession }) {
           {[
             formatTrainedTime(summary.durationSeconds, t),
             t('progress.exerciseCount', { count: summary.exercises }),
-            formatVolume(summary.volumeKg, i18n.language),
+            formatVolume(summary.volumeKg, i18n.language, unit),
           ].join(' · ')}
         </ThemedText>
       </View>
@@ -94,6 +96,7 @@ function SessionDetail({ session }: { session: CompletedSession }) {
 
 function ExerciseCard({ exercise }: { exercise: SessionExercise }) {
   const { t, i18n } = useTranslation();
+  const unit = useWeightUnit();
   const theme = useTheme();
   const logged = exercise.sets.filter((set) => set.status === 'completed');
 
@@ -103,7 +106,7 @@ function ExerciseCard({ exercise }: { exercise: SessionExercise }) {
     }
     return set.status === 'completed'
       ? t('progress.setSummary', {
-          weight: formatWeight(set.weightKg, i18n.language),
+          weight: formatWeight(set.weightKg, i18n.language, unit),
           reps: set.reps,
         })
       : '';

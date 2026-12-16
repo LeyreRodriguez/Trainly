@@ -1,5 +1,6 @@
 import { AnimatedSplashOverlay } from '@/components/animated-icon';
 import AppTabs from '@/components/app-tabs';
+import { ProfileProvider } from '@/features/profile/profile-context';
 import { migrateDatabase } from '@/lib/database/migrations';
 import '@/lib/i18n';
 import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
@@ -14,8 +15,10 @@ export default function TabLayout() {
   return (
     <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
       <SQLiteProvider databaseName="trainly.db" onInit={migrateDatabase}>
-        <AnimatedSplashOverlay />
-        <AppTabs />
+        <ProfileProvider>
+          <AnimatedSplashOverlay />
+          <AppTabs />
+        </ProfileProvider>
       </SQLiteProvider>
     </ThemeProvider>
   );

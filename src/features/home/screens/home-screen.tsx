@@ -9,7 +9,8 @@ import { Button } from '@/components/ui/button';
 import { BottomTabInset, Spacing } from '@/constants/theme';
 import { useTheme } from '@/hooks/use-theme';
 
-import { SettingsModal } from '@/features/settings/components/settings-modal';
+import { ProfileModal } from '@/features/profile/components/profile-modal';
+import { useProfile } from '@/features/profile/profile-context';
 
 import { BrandHeader } from '../components/brand-header';
 import { GreetingCard } from '../components/greeting-card';
@@ -22,7 +23,8 @@ export default function HomeScreen() {
   const { t } = useTranslation();
   const theme = useTheme();
   const { state, reload } = useHomeSummary();
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isProfileOpen, setIsProfileOpen] = useState(false);
+  const { profile } = useProfile();
 
   function renderContent() {
     switch (state.status) {
@@ -49,7 +51,10 @@ export default function HomeScreen() {
               </ThemedText>
               <SummaryGrid week={summary.week} streakWeeks={summary.streakWeeks} />
             </View>
-            <MotivationCard sessionsThisWeek={summary.week.sessions} />
+            <MotivationCard
+              sessionsThisWeek={summary.week.sessions}
+              weeklyGoal={profile.weeklyGoal}
+            />
           </>
         );
       }
@@ -60,14 +65,14 @@ export default function HomeScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScrollView contentContainerStyle={styles.content}>
-          <BrandHeader onOpenSettings={() => setIsSettingsOpen(true)} />
-          <GreetingCard now={new Date()} />
+          <BrandHeader onOpenProfile={() => setIsProfileOpen(true)} />
+          <GreetingCard now={new Date()} displayName={profile.displayName} />
           {renderContent()}
         </ScrollView>
       </SafeAreaView>
-      <SettingsModal
-        visible={isSettingsOpen}
-        onClose={() => setIsSettingsOpen(false)}
+      <ProfileModal
+        visible={isProfileOpen}
+        onClose={() => setIsProfileOpen(false)}
         onDataReplaced={() => void reload()}
       />
     </ThemedView>
