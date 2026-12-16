@@ -9,8 +9,9 @@ import { Card } from '@/components/ui/card';
 import { Icons } from '@/components/ui/icon';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { recoveryStatus, type RecoveryStatus, type RecoveryTip } from '@/domain/recovery';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 
 import { MuscleRecoveryRow } from '../components/muscle-recovery-row';
@@ -20,6 +21,7 @@ import { useRecovery } from '../hooks/use-recovery';
 
 export default function RecoveryScreen() {
   const { t } = useTranslation();
+  const tabBarInset = useTabBarInset();
   const theme = useTheme();
   const { state, reload } = useRecovery();
 
@@ -55,7 +57,9 @@ export default function RecoveryScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScreenHeader title={t('screens.recovery')} />
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + Spacing.four }]}
+          showsVerticalScrollIndicator={false}>
           {renderContent()}
           <ThemedText type="small" themeColor="textSecondary" style={styles.disclaimer}>
             {t('recovery.disclaimer')}
@@ -136,7 +140,7 @@ function RecoveryContent({ status, now }: { status: RecoveryStatus; now: Date })
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, paddingHorizontal: Spacing.four },
-  content: { gap: Spacing.three, paddingBottom: BottomTabInset + Spacing.four },
+  content: { gap: Spacing.three },
   status: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
   hero: { alignItems: 'center', gap: Spacing.three },
   loadRow: { flexDirection: 'row', gap: Spacing.two, alignItems: 'baseline' },

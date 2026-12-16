@@ -9,18 +9,21 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 
 import { GeneralTab } from '../components/general-tab';
+import { CardioTab } from '../components/cardio-tab';
 import { StrengthTab } from '../components/strength-tab';
 import { useCompletedSessions } from '../hooks/use-completed-sessions';
 
 export default function ProgressScreen() {
   const { t } = useTranslation();
+  const tabBarInset = useTabBarInset();
   const theme = useTheme();
   const { state, reload } = useCompletedSessions();
-  const [tab, setTab] = useState<'general' | 'strength'>('general');
+  const [tab, setTab] = useState<'general' | 'strength' | 'cardio'>('general');
 
   function renderContent() {
     switch (state.status) {
@@ -44,11 +47,14 @@ export default function ProgressScreen() {
             </Card>
           );
         }
-        return tab === 'general' ? (
-          <GeneralTab sessions={state.sessions} now={new Date()} />
-        ) : (
-          <StrengthTab sessions={state.sessions} />
-        );
+        switch (tab) {
+          case 'general':
+            return <GeneralTab sessions={state.sessions} now={new Date()} />;
+          case 'strength':
+            return <StrengthTab sessions={state.sessions} />;
+          case 'cardio':
+            return <CardioTab sessions={state.sessions} now={new Date()} />;
+        }
     }
   }
 
@@ -56,11 +62,14 @@ export default function ProgressScreen() {
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScreenHeader title={t('screens.progress')} />
-        <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + Spacing.four }]}
+          showsVerticalScrollIndicator={false}>
           <SegmentedControl
             options={[
               { value: 'general', label: t('progress.general') },
               { value: 'strength', label: t('progress.strength') },
+              { value: 'cardio', label: t('progress.cardio') },
             ]}
             value={tab}
             onChange={setTab}
@@ -75,6 +84,6 @@ export default function ProgressScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, paddingHorizontal: Spacing.four },
-  content: { gap: Spacing.three, paddingBottom: BottomTabInset + Spacing.four },
+  content: { gap: Spacing.three },
   status: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
 });

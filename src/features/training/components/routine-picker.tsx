@@ -8,10 +8,11 @@ import { CoverImage } from '@/components/ui/cover-image';
 import { routineCoverImages } from '@/components/ui/cover-images';
 import { Icon, Icons } from '@/components/ui/icon';
 import { ListRow } from '@/components/ui/list-row';
-import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import type { Routine } from '@/domain/routine';
 import { useRoutineCovers } from '@/features/exercises/hooks/use-routine-covers';
 import { useConfirmDeleteRoutine } from '@/features/planning/hooks/use-confirm-delete-routine';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 
 type RoutinePickerProps = {
@@ -23,6 +24,7 @@ type RoutinePickerProps = {
 
 export function RoutinePicker({ routines, onStart, onDelete }: RoutinePickerProps) {
   const { t } = useTranslation();
+  const tabBarInset = useTabBarInset();
   const theme = useTheme();
   const router = useRouter();
   const coverFor = useRoutineCovers();
@@ -55,7 +57,7 @@ export function RoutinePicker({ routines, onStart, onDelete }: RoutinePickerProp
     <FlatList
       data={routines}
       keyExtractor={(routine) => routine.id}
-      contentContainerStyle={styles.list}
+      contentContainerStyle={[styles.list, { paddingBottom: tabBarInset + Spacing.four }]}
       ListFooterComponent={createButton}
       renderItem={({ item }) => (
         <View style={styles.row}>
@@ -98,7 +100,7 @@ export function RoutinePicker({ routines, onStart, onDelete }: RoutinePickerProp
 
 const styles = StyleSheet.create({
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: Spacing.two },
-  list: { gap: Spacing.two, paddingBottom: BottomTabInset + Spacing.four },
+  list: { gap: Spacing.two },
   row: { flexDirection: 'row', alignItems: 'stretch', gap: Spacing.two },
   rowMain: { flex: 1 },
   editButton: {

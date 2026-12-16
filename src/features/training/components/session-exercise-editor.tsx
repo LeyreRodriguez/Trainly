@@ -1,11 +1,14 @@
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { keyboardDoneBarId } from '@/components/ui/keyboard-done-bar';
 import { Button } from '@/components/ui/button';
 import { Icon, Icons } from '@/components/ui/icon';
 import { MoveButtons } from '@/components/ui/move-buttons';
 import { Radius, Spacing } from '@/constants/theme';
+import { maxExerciseNotesLength } from '@/domain/routine-rules';
 import { canAddSessionSet, canRemoveSessionSet } from '@/domain/session-editing';
 import type { SessionExercise, SetKind, WorkoutSet } from '@/domain/workout-session';
 import { useTheme } from '@/hooks/use-theme';
@@ -17,6 +20,8 @@ type SessionExerciseEditorProps = {
   onAddSet: (kind: SetKind) => void;
   onRemoveSet: (set: WorkoutSet) => void;
   onRemoveExercise: () => void;
+  /** Saves the details; resolves to false when it was refused (the error is already shown). */
+  onSaveNotes: (notes: string) => Promise<boolean>;
   /** Missing when the exercise is already first. */
   onMoveUp?: () => void;
   /** Missing when the exercise is already last. */
@@ -24,18 +29,28 @@ type SessionExerciseEditorProps = {
   onDone: () => void;
 };
 
-/** Edit mode of an exercise card: add or remove sets for today, or drop the exercise. */
+/** Edit mode of an exercise: its details, add or remove sets for today, or drop the exercise. */
 export function SessionExerciseEditor({
   exercise,
   exerciseName,
   onAddSet,
   onRemoveSet,
   onRemoveExercise,
+  onSaveNotes,
   onMoveUp,
   onMoveDown,
   onDone,
 }: SessionExerciseEditorProps) {
   const { t } = useTranslation();
+  const theme = useTheme();
+  const [notes, setNotes] = useState(exercise.notes ?? '');
+
+  async function finishEditing() {
+    if (notes.trim() !== (exercise.notes ?? '') && !(await onSaveNotes(notes))) {
+      return;
+    }
+    onDone();
+  }
 
   // Numbers restart for each kind: C1, C2… and 1, 2, 3…
   const numbers = exercise.sets.map(
@@ -45,6 +60,31 @@ export function SessionExerciseEditor({
 
   return (
     <View style={styles.container}>
+      <View style={styles.notesHeader}>
+        <ThemedText type="smallBold" themeColor="textSecondary">
+          {t('planning.notes')}
+        </ThemedText>
+        <ThemedText type="small" themeColor="textSecondary">
+          {t('planning.notesCounter', { count: notes.length, max: maxExerciseNotesLength })}
+        </ThemedText>
+      </View>
+      <TextInput
+        value={notes}
+        onChangeText={setNotes}
+        placeholder={t('planning.notesPlaceholder')}
+        placeholderTextColor={theme.textSecondary}
+        accessibilityLabel={t('planning.notesLabel', { name: exerciseName })}
+        accessibilityHint={t('train.notesEditHint')}
+        multiline
+        inputAccessoryViewID={keyboardDoneBarId}
+        maxLength={maxExerciseNotesLength}
+        textAlignVertical="top"
+        style={[
+          styles.notesInput,
+          { color: theme.text, backgroundColor: theme.backgroundSelected },
+        ]}
+      />
+
       {exercise.sets.map((set, index) => (
         <EditableSetRow
           key={set.id}
@@ -94,7 +134,7 @@ export function SessionExerciseEditor({
             {t('train.removeExercise')}
           </ThemedText>
         </Pressable>
-        <Button label={t('train.doneEditing')} onPress={onDone} />
+        <Button label={t('train.doneEditing')} onPress={() => void finishEditing()} />
       </View>
     </View>
   );
@@ -160,6 +200,8 @@ function EditableSetRow({ set, number, canRemove, onRemove }: EditableSetRowProp
 
 const styles = StyleSheet.create({
   container: { gap: Spacing.two },
+  notesHeader: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' },
+  notesInput: { minHeight: 80, borderRadius: Radius.medium, padding: 12, fontSize: 16 },
   setRow: {
     flexDirection: 'row',
     alignItems: 'center',

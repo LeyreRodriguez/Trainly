@@ -1,7 +1,12 @@
 import type { Exercise } from './exercise';
 import type { Id } from './ids';
 import { type MoveDirection, moveItem } from './reorder';
-import { defaultDurationExercise, defaultRoutineExercise } from './routine-rules';
+import {
+  defaultDurationExercise,
+  defaultRoutineExercise,
+  maxExerciseNotesLength,
+  normalizeExerciseNotes,
+} from './routine-rules';
 import { maxWarmupSets, maxWorkingSets } from './routine-sets';
 import type { SessionExercise, SetKind, WorkoutSession, WorkoutSet } from './workout-session';
 
@@ -13,6 +18,10 @@ export type SessionEditError =
   | 'lastWorkingSet'
   /** An exercise with logged sets can't be removed. */
   | 'exerciseHasCompletedSets'
+  /** Rest must be whole seconds between 0 and 10 minutes. */
+  | 'invalidRest'
+  /** Same limit as the routine editor's details. */
+  | 'notesTooLong'
   /** A workout keeps at least one exercise. */
   | 'lastExercise'
   | 'notFound';
@@ -192,4 +201,53 @@ export function moveSessionExercise(
     return { ok: false, error: 'notFound' };
   }
   return { ok: true, session: { ...session, exercises: renumber(moved) } };
+}
+
+/** Longest rest that can be set for an exercise during a workout: 10 minutes. */
+export const maxSessionRestSeconds = 600;
+
+/** Changes the rest of one exercise for today. It can be saved to the routine at the end. */
+export function setSessionExerciseRest(
+  session: WorkoutSession,
+  sessionExerciseId: Id,
+  restSeconds: number,
+): SessionEditResult {
+  if (!session.exercises.some((candidate) => candidate.id === sessionExerciseId)) {
+    return { ok: false, error: 'notFound' };
+  }
+  if (!Number.isInteger(restSeconds) || restSeconds < 0 || restSeconds > maxSessionRestSeconds) {
+    return { ok: false, error: 'invalidRest' };
+  }
+  return {
+    ok: true,
+    session: updateExercise(session, sessionExerciseId, (exercise) => ({
+      ...exercise,
+      targetRestSeconds: restSeconds,
+    })),
+  };
+}
+
+/**
+ * Changes an exercise's details (superset, tempo, machine setting…) for today, with the
+ * routine editor's rules. It can be saved to the routine at the end.
+ */
+export function setSessionExerciseNotes(
+  session: WorkoutSession,
+  sessionExerciseId: Id,
+  notes: string,
+): SessionEditResult {
+  if (!session.exercises.some((candidate) => candidate.id === sessionExerciseId)) {
+    return { ok: false, error: 'notFound' };
+  }
+  const normalized = normalizeExerciseNotes(notes);
+  if (normalized !== null && normalized.length > maxExerciseNotesLength) {
+    return { ok: false, error: 'notesTooLong' };
+  }
+  return {
+    ok: true,
+    session: updateExercise(session, sessionExerciseId, (exercise) => ({
+      ...exercise,
+      notes: normalized,
+    })),
+  };
 }

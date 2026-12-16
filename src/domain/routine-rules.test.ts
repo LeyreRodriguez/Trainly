@@ -313,3 +313,40 @@ describe('cardio (duration) exercises', () => {
     });
   });
 });
+
+describe('the same exercise more than once', () => {
+  it('is allowed in a routine, each with its own targets', () => {
+    const squat = savedRoutine.exercises[0];
+    const result = updateRoutine(
+      savedRoutine,
+      {
+        ...routineToDraft(savedRoutine),
+        exercises: [
+          ...routineToDraft(savedRoutine).exercises,
+          {
+            ...routineToDraft(savedRoutine).exercises[0],
+            id: 'temporary',
+            targetRepsMin: 12,
+            targetRepsMax: 15,
+          },
+        ],
+      },
+      createDependencies(later),
+    );
+
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      const squats = result.routine.exercises.filter(
+        (exercise) => exercise.exerciseId === squat.exerciseId,
+      );
+      expect(squats.map((exercise) => [exercise.position, exercise.targetRepsMin])).toEqual([
+        [0, 6],
+        [2, 12],
+      ]);
+      // The original keeps its id; the copy's temporary id is replaced by a real one.
+      expect(squats[0].id).toBe(squat.id);
+      expect(squats[1].id).not.toBe('temporary');
+      expect(squats[1].id).not.toBe(squat.id);
+    }
+  });
+});

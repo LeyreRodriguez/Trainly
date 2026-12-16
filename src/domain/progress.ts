@@ -2,7 +2,9 @@ import type { ExerciseName } from './exercise';
 import type { Id, IsoDateTime } from './ids';
 import { startOfWeek } from './training-summary';
 import {
+  type CompletedDurationSet,
   type CompletedWorkoutSet,
+  isDurationSet,
   isWeightSet,
   type SessionExercise,
   type WorkoutSession,
@@ -194,5 +196,93 @@ export function exerciseProgress(
     bestSets: [...sessionBests]
       .sort((first, second) => second.estimatedOneRepMaxKg - first.estimatedOneRepMaxKg)
       .slice(0, bestSetsLimit),
+  };
+}
+
+/** Completed cardio sets of an exercise. */
+function cardioSets(exercise: SessionExercise): CompletedDurationSet[] {
+  return exercise.sets.filter(isDurationSet);
+}
+
+export type WeeklyCardio = { weekStart: Date; minutes: number };
+
+/** Cardio minutes of each of the last `weeks` weeks (Monday to Sunday), oldest first. */
+export function weeklyCardioMinutes(
+  sessions: readonly CompletedSession[],
+  now: Date,
+  weeks = 8,
+): WeeklyCardio[] {
+  const currentWeek = startOfWeek(now);
+  const buckets = Array.from({ length: weeks }, (_, index) => {
+    const weekStart = new Date(currentWeek);
+    weekStart.setDate(weekStart.getDate() - (weeks - 1 - index) * 7);
+    return { weekStart, minutes: 0 };
+  });
+  for (const session of sessions) {
+    const week = startOfWeek(new Date(session.startedAt)).getTime();
+    const bucket = buckets.find((candidate) => candidate.weekStart.getTime() === week);
+    if (bucket) {
+      const seconds = session.exercises
+        .flatMap(cardioSets)
+        .reduce((total, set) => total + set.durationSeconds, 0);
+      bucket.minutes += Math.round(seconds / 60);
+    }
+  }
+  return buckets;
+}
+
+/** Cardio exercises you've logged, most recently trained first. */
+export function trainedCardioExercises(sessions: readonly CompletedSession[]): TrainedExercise[] {
+  const byId = new Map<Id, TrainedExercise>();
+  for (const session of sessions) {
+    for (const exercise of session.exercises) {
+      if (cardioSets(exercise).length === 0) {
+        continue;
+      }
+      const current = byId.get(exercise.exerciseId);
+      byId.set(exercise.exerciseId, {
+        exerciseId: exercise.exerciseId,
+        exerciseName: exercise.exerciseName,
+        sessions: (current?.sessions ?? 0) + 1,
+        lastTrainedAt:
+          current && current.lastTrainedAt > session.startedAt
+            ? current.lastTrainedAt
+            : session.startedAt,
+      });
+    }
+  }
+  return [...byId.values()].sort((first, second) =>
+    second.lastTrainedAt.localeCompare(first.lastTrainedAt),
+  );
+}
+
+export type CardioProgress = {
+  /** Minutes of this exercise in each workout, oldest first. */
+  points: { date: IsoDateTime; minutes: number }[];
+  totalMinutes: number;
+  longest: { minutes: number; date: IsoDateTime } | null;
+};
+
+export function cardioProgress(
+  sessions: readonly CompletedSession[],
+  exerciseId: Id,
+): CardioProgress {
+  const points = [...sessions]
+    .sort((first, second) => first.startedAt.localeCompare(second.startedAt))
+    .flatMap((session) => {
+      const seconds = session.exercises
+        .filter((exercise) => exercise.exerciseId === exerciseId)
+        .flatMap(cardioSets)
+        .reduce((total, set) => total + set.durationSeconds, 0);
+      return seconds > 0 ? [{ date: session.startedAt, minutes: Math.round(seconds / 60) }] : [];
+    });
+  const longest = points.reduce<CardioProgress['longest']>(
+    (best, point) => (best && best.minutes >= point.minutes ? best : point),
+    null,
+  );
+  return {
+    points,
+    totalMinutes: points.reduce((total, point) => total + point.minutes, 0),
+    longest,
   };
 }

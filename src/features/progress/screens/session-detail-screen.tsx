@@ -10,10 +10,11 @@ import { Card } from '@/components/ui/card';
 import { Icons } from '@/components/ui/icon';
 import { IconBadge } from '@/components/ui/icon-badge';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { BottomTabInset, Radius, Spacing } from '@/constants/theme';
+import { Radius, Spacing } from '@/constants/theme';
 import { type CompletedSession, summarizeSession } from '@/domain/progress';
 import { isDurationSet, type SessionExercise, type WorkoutSet } from '@/domain/workout-session';
 import { ExerciseNotes } from '@/features/training/components/exercise-notes';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 import { formatVolume } from '@/lib/format/volume';
 import { formatWeight } from '@/lib/format/weight';
@@ -65,11 +66,14 @@ export default function SessionDetailScreen() {
 
 function SessionDetail({ session }: { session: CompletedSession }) {
   const { t, i18n } = useTranslation();
+  const tabBarInset = useTabBarInset();
   const unit = useWeightUnit();
   const summary = summarizeSession(session);
 
   return (
-    <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
+    <ScrollView
+      contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + Spacing.four }]}
+      showsVerticalScrollIndicator={false}>
       <View style={styles.hero}>
         <IconBadge name={Icons.dumbbell} size={72} radius={Radius.large} />
         <ThemedText type="subtitle" style={styles.centered}>
@@ -161,7 +165,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, paddingHorizontal: Spacing.four },
   status: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
-  content: { gap: Spacing.three, paddingBottom: BottomTabInset + Spacing.four },
+  content: { gap: Spacing.three },
   hero: { alignItems: 'center', gap: Spacing.one, paddingVertical: Spacing.three },
   centered: { textAlign: 'center' },
   card: { gap: Spacing.two },

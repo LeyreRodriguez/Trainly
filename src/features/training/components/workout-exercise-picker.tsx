@@ -3,25 +3,24 @@ import { useTranslation } from 'react-i18next';
 import { ActivityIndicator, BackHandler, StyleSheet, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Icon, Icons } from '@/components/ui/icon';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { Radius } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
+import { AddExerciseButton, addLabel } from '@/features/exercises/components/add-exercise-button';
 import { ExerciseBrowser } from '@/features/exercises/components/exercise-browser';
 import { ExerciseFormModal } from '@/features/exercises/components/exercise-form-modal';
 import { useExerciseCatalog } from '@/features/exercises/hooks/use-exercise-catalog';
 import { useTheme } from '@/hooks/use-theme';
 
 type WorkoutExercisePickerProps = {
-  /** Exercises already in today's workout: they are not offered again. */
-  excludedIds: ReadonlySet<string>;
+  /** How many times each exercise is already in today's workout (it can be added again). */
+  addedCounts: ReadonlyMap<string, number>;
   onPick: (exercise: Exercise) => void;
   onClose: () => void;
 };
 
 /** Full-screen exercise list to add one more exercise to today's workout. */
 export function WorkoutExercisePicker({
-  excludedIds,
+  addedCounts,
   onPick,
   onClose,
 }: WorkoutExercisePickerProps) {
@@ -52,17 +51,15 @@ export function WorkoutExercisePicker({
       case 'success':
         return (
           <ExerciseBrowser
-            exercises={catalog.exercises.filter((exercise) => !excludedIds.has(exercise.id))}
+            exercises={catalog.exercises}
             showSearch
             onCreateExercise={() => setIsCreating(true)}
             onPressExercise={onPick}
-            getAccessibilityLabel={(_, exerciseName) =>
-              t('planning.addExerciseNamed', { name: exerciseName })
+            getAccessibilityLabel={(exercise, exerciseName) =>
+              addLabel(exerciseName, addedCounts.get(exercise.id) ?? 0, t)
             }
-            renderTrailing={() => (
-              <View style={[styles.addCircle, { backgroundColor: theme.accent }]}>
-                <Icon name={Icons.plus} size={18} color="textOnAccent" />
-              </View>
+            renderTrailing={(exercise) => (
+              <AddExerciseButton count={addedCounts.get(exercise.id) ?? 0} />
             )}
           />
         );
@@ -89,11 +86,4 @@ export function WorkoutExercisePicker({
 const styles = StyleSheet.create({
   container: { flex: 1 },
   centered: { flex: 1, alignItems: 'center', justifyContent: 'center' },
-  addCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
 });

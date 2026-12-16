@@ -16,6 +16,8 @@ import {
   addSessionExercise,
   addSessionSet,
   moveSessionExercise,
+  setSessionExerciseNotes,
+  setSessionExerciseRest,
   removeSessionExercise,
   removeSessionSet,
   type SessionEditError,
@@ -313,6 +315,37 @@ export function useWorkoutSession() {
     return applyEdit(moveSessionExercise(state.session, sessionExerciseId, direction));
   }
 
+  /** Changes an exercise's rest for today; a rest already running for it follows the change. */
+  async function changeRest(
+    sessionExerciseId: string,
+    restSeconds: number,
+  ): Promise<EditWorkoutError | null> {
+    if (state.status !== 'active') {
+      return null;
+    }
+    const error = await applyEdit(
+      setSessionExerciseRest(state.session, sessionExerciseId, restSeconds),
+    );
+    if (!error) {
+      setRest((current) =>
+        current?.sessionExerciseId === sessionExerciseId
+          ? { ...current, targetSeconds: restSeconds }
+          : current,
+      );
+    }
+    return error;
+  }
+
+  async function changeNotes(
+    sessionExerciseId: string,
+    notes: string,
+  ): Promise<EditWorkoutError | null> {
+    if (state.status !== 'active') {
+      return null;
+    }
+    return applyEdit(setSessionExerciseNotes(state.session, sessionExerciseId, notes));
+  }
+
   // ---------- Finish ----------
 
   /**
@@ -405,6 +438,8 @@ export function useWorkoutSession() {
     addExercise,
     removeExercise,
     moveExercise,
+    changeRest,
+    changeNotes,
     finish,
     discard,
     saveToRoutine,

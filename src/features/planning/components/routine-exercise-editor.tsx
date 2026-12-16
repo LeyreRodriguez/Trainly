@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { keyboardDoneBarId } from '@/components/ui/keyboard-done-bar';
 import { Button } from '@/components/ui/button';
 import { Icon, Icons } from '@/components/ui/icon';
 import { MoveButtons } from '@/components/ui/move-buttons';
@@ -158,6 +159,7 @@ export function RoutineExerciseEditor({
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel={t('planning.notesLabel', { name: exerciseName })}
           multiline
+          inputAccessoryViewID={keyboardDoneBarId}
           maxLength={maxExerciseNotesLength}
           textAlignVertical="top"
           style={[

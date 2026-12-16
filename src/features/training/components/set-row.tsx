@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { keyboardDoneBarId } from '@/components/ui/keyboard-done-bar';
 import { Chip } from '@/components/ui/chip';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
@@ -99,6 +100,8 @@ export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
             onChangeText={setWeightText}
             editable={!completed}
             keyboardType="decimal-pad"
+            returnKeyType="done"
+            inputAccessoryViewID={keyboardDoneBarId}
             placeholder={previousSet ? formatWeightInput(previousSet.weightKg, unit) : '0'}
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel={t('set.weightLabel', { label, unit })}
@@ -111,6 +114,8 @@ export function SetRow({ set, label, previousSet, onLog }: SetRowProps) {
             onChangeText={setRepsText}
             editable={!completed}
             keyboardType="number-pad"
+            returnKeyType="done"
+            inputAccessoryViewID={keyboardDoneBarId}
             placeholder={previousSet ? String(previousSet.reps) : '0'}
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel={t('set.repsLabel', { label })}

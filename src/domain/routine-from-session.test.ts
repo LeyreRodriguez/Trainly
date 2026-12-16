@@ -101,6 +101,8 @@ describe('diffSessionAgainstRoutine', () => {
       removedExercises: 1,
       reordered: false,
       setChanges: [],
+      restChanges: [],
+      notesChanges: [],
     });
   });
 
@@ -132,6 +134,33 @@ describe('diffSessionAgainstRoutine', () => {
     };
 
     expect(diffSessionAgainstRoutine(routine, changed)?.reordered).toBe(true);
+  });
+});
+
+describe('rest changed during the workout', () => {
+  it('is reported and saved to the routine', () => {
+    const session = startSession();
+    const [squat, hipThrust] = session.exercises;
+    const changed = { ...session, exercises: [{ ...squat, targetRestSeconds: 180 }, hipThrust] };
+
+    expect(diffSessionAgainstRoutine(routine, changed)?.restChanges).toEqual([
+      { exerciseName: squat.exerciseName, fromSeconds: squat.targetRestSeconds, toSeconds: 180 },
+    ]);
+    expect(sessionToRoutineDraft(routine, changed).exercises[0].targetRestSeconds).toBe(180);
+  });
+});
+
+describe('details changed during the workout', () => {
+  it('are reported and saved to the routine', () => {
+    const session = startSession();
+    const [squat, hipThrust] = session.exercises;
+    const changed = {
+      ...session,
+      exercises: [{ ...squat, notes: 'Pausa de 2 s abajo' }, hipThrust],
+    };
+
+    expect(diffSessionAgainstRoutine(routine, changed)?.notesChanges).toEqual([squat.exerciseName]);
+    expect(sessionToRoutineDraft(routine, changed).exercises[0].notes).toBe('Pausa de 2 s abajo');
   });
 });
 
@@ -170,5 +199,54 @@ describe('sessionToRoutineDraft', () => {
         },
       ],
     });
+  });
+});
+
+describe('a routine with the same exercise twice', () => {
+  const twice: Routine = {
+    ...routine,
+    exercises: [
+      routine.exercises[0],
+      routine.exercises[1],
+      {
+        ...routine.exercises[0],
+        id: 'routine-squat-2',
+        position: 2,
+        targetRepsMin: 12,
+        targetRepsMax: 15,
+        notes: null,
+      },
+    ],
+  };
+  function startTwice(): WorkoutSession {
+    let counter = 0;
+    const exercisesById = new Map(
+      ['catalog-back-squat', 'catalog-hip-thrust'].map((id) => [id, catalogExercise(id)]),
+    );
+    return startSessionFromRoutine(twice, exercisesById, {
+      createId: () => `twice-id-${++counter}`,
+      now: () => now,
+    });
+  }
+
+  it('starts both, and an untouched workout has no changes', () => {
+    const session = startTwice();
+    expect(session.exercises.map((exercise) => exercise.targetRepsMin)).toEqual([5, 10, 12]);
+    expect(diffSessionAgainstRoutine(twice, session)).toBeNull();
+  });
+
+  it('keeps each occurrence with its own id and targets when saved back', () => {
+    const draft = sessionToRoutineDraft(twice, startTwice());
+    expect(draft.exercises.map((exercise) => [exercise.id, exercise.targetRepsMin])).toEqual([
+      ['routine-squat', 5],
+      ['routine-hip-thrust', 10],
+      ['routine-squat-2', 12],
+    ]);
+  });
+
+  it('notices when one of them is removed', () => {
+    const session = startTwice();
+    const changed = { ...session, exercises: session.exercises.slice(0, 2) };
+    expect(diffSessionAgainstRoutine(twice, changed)?.removedExercises).toBe(1);
   });
 });

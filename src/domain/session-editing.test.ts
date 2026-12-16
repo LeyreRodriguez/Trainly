@@ -4,6 +4,8 @@ import {
   addSessionSet,
   canAddSessionSet,
   moveSessionExercise,
+  setSessionExerciseNotes,
+  setSessionExerciseRest,
   removeSessionExercise,
   removeSessionSet,
 } from './session-editing';
@@ -239,5 +241,57 @@ describe('moveSessionExercise', () => {
     expect(moveSessionExercise(session, first.id, -1)).toEqual({ ok: false, error: 'notFound' });
     expect(moveSessionExercise(session, second.id, 1)).toEqual({ ok: false, error: 'notFound' });
     expect(moveSessionExercise(session, 'missing', 1)).toEqual({ ok: false, error: 'notFound' });
+  });
+});
+
+describe('setSessionExerciseRest', () => {
+  it('changes the rest of one exercise only', () => {
+    const [first, second] = session.exercises;
+    const result = setSessionExerciseRest(session, first.id, 120);
+
+    expect(result.ok && result.session.exercises[0].targetRestSeconds).toBe(120);
+    expect(result.ok && result.session.exercises[1]).toBe(second);
+  });
+
+  it.each([-15, 601, 12.5])('rejects %p seconds', (seconds) => {
+    expect(setSessionExerciseRest(session, session.exercises[0].id, seconds)).toEqual({
+      ok: false,
+      error: 'invalidRest',
+    });
+  });
+
+  it('accepts no rest and reports unknown exercises', () => {
+    expect(setSessionExerciseRest(session, session.exercises[0].id, 0).ok).toBe(true);
+    expect(setSessionExerciseRest(session, 'missing', 60)).toEqual({
+      ok: false,
+      error: 'notFound',
+    });
+  });
+});
+
+describe('setSessionExerciseNotes', () => {
+  it('trims the details of one exercise and clears empty ones', () => {
+    const [first] = session.exercises;
+    const changed = setSessionExerciseNotes(session, first.id, '  Superserie con fondos  ');
+    expect(changed.ok && changed.session.exercises[0].notes).toBe('Superserie con fondos');
+
+    const cleared = setSessionExerciseNotes(session, first.id, '   ');
+    expect(cleared.ok && cleared.session.exercises[0].notes).toBeNull();
+  });
+
+  it('accepts 500 characters and rejects more', () => {
+    const id = session.exercises[0].id;
+    expect(setSessionExerciseNotes(session, id, 'x'.repeat(500)).ok).toBe(true);
+    expect(setSessionExerciseNotes(session, id, 'x'.repeat(501))).toEqual({
+      ok: false,
+      error: 'notesTooLong',
+    });
+  });
+
+  it('reports unknown exercises', () => {
+    expect(setSessionExerciseNotes(session, 'missing', 'x')).toEqual({
+      ok: false,
+      error: 'notFound',
+    });
   });
 });

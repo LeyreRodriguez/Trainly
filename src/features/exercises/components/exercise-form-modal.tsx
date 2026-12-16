@@ -133,7 +133,10 @@ export function ExerciseFormModal({
             title={isEditing ? t('customExercise.editTitle') : t('customExercise.createTitle')}
             onBack={onClose}
           />
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive">
             <View style={styles.section}>
               <ThemedText type="smallBold" themeColor="textSecondary">
                 {t('customExercise.name')}
@@ -147,6 +150,7 @@ export function ExerciseFormModal({
                 placeholder={t('customExercise.namePlaceholder')}
                 placeholderTextColor={theme.textSecondary}
                 accessibilityLabel={t('customExercise.name')}
+                returnKeyType="done"
                 maxLength={maxCustomExerciseNameLength}
                 autoFocus={!isEditing}
                 style={[

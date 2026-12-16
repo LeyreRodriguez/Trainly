@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Alert, Share, StyleSheet, TextInput } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { keyboardDoneBarId } from '@/components/ui/keyboard-done-bar';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
@@ -114,6 +115,7 @@ export function BackupSection({ onDataReplaced }: BackupSectionProps) {
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel={t('settings.importPlaceholder')}
           multiline
+          inputAccessoryViewID={keyboardDoneBarId}
           autoCorrect={false}
           autoCapitalize="none"
           textAlignVertical="top"

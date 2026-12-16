@@ -14,12 +14,15 @@ import type { Exercise } from '@/domain/exercise';
 import type { Routine } from '@/domain/routine';
 import type { RoutineChanges } from '@/domain/routine-from-session';
 import { useTheme } from '@/hooks/use-theme';
+import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import { ActiveWorkout } from '../components/active-workout';
 import { ExerciseLibrary } from '../components/exercise-library';
 import { RestTimer } from '../components/rest-timer';
 import { RoutinePicker } from '../components/routine-picker';
+import { countByExercise } from '@/features/exercises/components/add-exercise-button';
+
 import { WorkoutExercisePicker } from '../components/workout-exercise-picker';
 import { type RoutineUpdateOffer, useWorkoutSession } from '../hooks/use-workout-session';
 
@@ -34,6 +37,18 @@ function describeRoutineChanges(changes: RoutineChanges, t: TFunction): string {
   }
   if (changes.reordered) {
     lines.push(t('train.routineChanges.reordered'));
+  }
+  for (const change of changes.restChanges) {
+    lines.push(
+      t('train.routineChanges.rest', {
+        name: formatExerciseName(change.exerciseName, t),
+        from: formatDuration(change.fromSeconds),
+        to: formatDuration(change.toSeconds),
+      }),
+    );
+  }
+  for (const name of changes.notesChanges) {
+    lines.push(t('train.routineChanges.notes', { name: formatExerciseName(name, t) }));
   }
   for (const change of changes.setChanges) {
     const parts: string[] = [];
@@ -75,6 +90,8 @@ export default function TrainScreen() {
     addExercise,
     removeExercise,
     moveExercise,
+    changeRest,
+    changeNotes,
     finish,
     discard,
     saveToRoutine,
@@ -191,7 +208,7 @@ export default function TrainScreen() {
         if (isAddingExercise) {
           return (
             <WorkoutExercisePicker
-              excludedIds={new Set(state.session.exercises.map((exercise) => exercise.exerciseId))}
+              addedCounts={countByExercise(state.session.exercises)}
               onPick={(exercise) => void handlePickExercise(exercise)}
               onClose={closePicker}
             />
@@ -216,6 +233,8 @@ export default function TrainScreen() {
             onRemoveSet={removeSet}
             onRemoveExercise={removeExercise}
             onMoveExercise={moveExercise}
+            onChangeRest={changeRest}
+            onChangeNotes={changeNotes}
             onAddExercise={() => setIsAddingExercise(true)}
             onFinish={() => void handleFinish()}
             onDiscard={() => void discard()}
@@ -226,7 +245,9 @@ export default function TrainScreen() {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      {/* Like the other tabs: no bottom edge, so content runs to the bottom of the screen
+          behind the tab bar (lists add useTabBarInset) instead of leaving an empty band. */}
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         {state.status !== 'active' && <ScreenHeader title={t('screens.train')} />}
         {renderContent()}
       </SafeAreaView>

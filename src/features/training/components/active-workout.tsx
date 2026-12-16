@@ -2,7 +2,6 @@ import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Alert,
-  LayoutAnimation,
   Pressable,
   ScrollView,
   type StyleProp,
@@ -13,9 +12,8 @@ import {
 
 import { ThemedText } from '@/components/themed-text';
 import { Button } from '@/components/ui/button';
-import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import { canRemoveSessionExercise } from '@/domain/session-editing';
 import type { MoveDirection } from '@/domain/reorder';
 import {
@@ -27,12 +25,17 @@ import {
   type WorkoutSet,
 } from '@/domain/workout-session';
 import type { SetInput } from '@/domain/workout-session-rules';
-import { ExerciseThumbnail } from '@/features/exercises/components/exercise-thumbnail';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { formatDuration } from '@/lib/format/duration';
+import { KeyboardDoneBar } from '@/components/ui/keyboard-done-bar';
+import { Stepper } from '@/components/ui/stepper';
+import { maxSessionRestSeconds } from '@/domain/session-editing';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import type { EditWorkoutError, LogSetError } from '../hooks/use-workout-session';
+import { exerciseCompletion, firstUnfinishedIndex, nextUnfinishedIndex } from '../workout-progress';
 import { DurationSetRow } from './duration-set-row';
+import { ExerciseCarousel } from './exercise-carousel';
 import { ExerciseNotes } from './exercise-notes';
 import { SessionExerciseEditor } from './session-exercise-editor';
 import { SessionHeader } from './session-header';
@@ -60,6 +63,11 @@ type ActiveWorkoutProps = {
     sessionExerciseId: string,
     direction: MoveDirection,
   ) => Promise<EditWorkoutError | null>;
+  onChangeNotes: (sessionExerciseId: string, notes: string) => Promise<EditWorkoutError | null>;
+  onChangeRest: (
+    sessionExerciseId: string,
+    restSeconds: number,
+  ) => Promise<EditWorkoutError | null>;
   /** Opens the exercise picker. */
   onAddExercise: () => void;
   onFinish: () => void;
@@ -86,13 +94,21 @@ export function ActiveWorkout({
   onRemoveSet,
   onRemoveExercise,
   onMoveExercise,
+  onChangeRest,
+  onChangeNotes,
   onAddExercise,
   onFinish,
   onDiscard,
 }: ActiveWorkoutProps) {
   const { t } = useTranslation();
   const weightUnit = useWeightUnit();
-  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(new Set());
+  const bottomInset = useTabBarInset();
+  /** The exercise shown in detail; follows it when exercises are moved. */
+  const [selectedId, setSelectedId] = useState<string | null>(
+    () => session.exercises[firstUnfinishedIndex(session)]?.id ?? null,
+  );
+  const foundIndex = session.exercises.findIndex((exercise) => exercise.id === selectedId);
+  const selectedIndex = foundIndex === -1 ? 0 : foundIndex;
   /** The exercise whose sets are being edited, if any. */
   const [editingId, setEditingId] = useState<string | null>(null);
 
@@ -128,15 +144,9 @@ export function ActiveWorkout({
     );
   }
 
-  function toggleCollapsed(sessionExerciseId: string) {
-    LayoutAnimation.configureNext(LayoutAnimation.Presets.easeInEaseOut);
-    setCollapsedIds((current) => {
-      const next = new Set(current);
-      if (!next.delete(sessionExerciseId)) {
-        next.add(sessionExerciseId);
-      }
-      return next;
-    });
+  function select(index: number) {
+    setSelectedId(session.exercises[index]?.id ?? null);
+    setEditingId(null);
   }
 
   function confirmDiscard() {
@@ -162,161 +172,173 @@ export function ActiveWorkout({
     );
   }
 
+  function renderDetail(exercise: SessionExercise, exerciseIndex: number) {
+    const exerciseName = formatExerciseName(exercise.exerciseName, t);
+    const isEditing = editingId === exercise.id;
+    const isCardio = exercise.tracking === 'duration';
+    const targetMinutes = Math.round((exercise.targetDurationSeconds ?? 0) / 60);
+    const next = exerciseCompletion(exercise).isComplete
+      ? nextUnfinishedIndex(session, exerciseIndex)
+      : null;
+
+    return (
+      <>
+        <ThemedText type="small" themeColor="textSecondary">
+          {isCardio
+            ? t('train.targetDuration', { minutes: targetMinutes })
+            : t('train.targetReps', { min: exercise.targetRepsMin, max: exercise.targetRepsMax })}
+        </ThemedText>
+        {!isCardio && (
+          <Stepper
+            label={t('train.restLabel')}
+            value={exercise.targetRestSeconds}
+            min={0}
+            max={maxSessionRestSeconds}
+            step={15}
+            formatValue={formatDuration}
+            onChange={async (seconds) => handleEditResult(await onChangeRest(exercise.id, seconds))}
+          />
+        )}
+        {exercise.notes !== null && !isEditing && (
+          <ExerciseNotes notes={exercise.notes} isCollapsed={false} />
+        )}
+
+        {/* Hidden instead of unmounted while editing, so typed values are kept. */}
+        <View style={[styles.sets, isEditing && styles.hidden]}>
+          <View style={styles.tableHeader} importantForAccessibility="no-hide-descendants">
+            <ColumnTitle style={setColumns.set}>{t('set.setColumn')}</ColumnTitle>
+            {isCardio ? (
+              <ColumnTitle style={setColumns.value}>{t('set.minutes')}</ColumnTitle>
+            ) : (
+              <>
+                <ColumnTitle style={setColumns.value}>{weightUnit}</ColumnTitle>
+                <ColumnTitle style={setColumns.value}>{t('set.reps')}</ColumnTitle>
+                <ColumnTitle style={setColumns.rpe}>RPE</ColumnTitle>
+              </>
+            )}
+            <View style={setColumns.check}>
+              <Icon name={Icons.check} size={14} color="textSecondary" />
+            </View>
+          </View>
+
+          {exercise.sets.map((set, index) => {
+            const workingNumber = exercise.sets
+              .slice(0, index + 1)
+              .filter((candidate) => candidate.kind === 'working').length;
+            if (isCardio) {
+              return (
+                <DurationSetRow
+                  key={set.id}
+                  set={set}
+                  label={String(workingNumber)}
+                  targetMinutes={targetMinutes}
+                  onLog={(minutes) => onLogDuration(exercise.id, set, minutes)}
+                />
+              );
+            }
+            return (
+              <SetRow
+                key={set.id}
+                set={set}
+                label={set.kind === 'warmup' ? t('set.warmupShort') : String(workingNumber)}
+                previousSet={findPreviousCompletedSet(exercise.sets, index)}
+                onLog={(input) => onLogSet(exercise.id, set, input)}
+              />
+            );
+          })}
+
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={t('train.editSetsLabel', { name: exerciseName })}
+            onPress={() => setEditingId(exercise.id)}
+            style={styles.editButton}>
+            <Icon name={Icons.pencil} size={16} color="textSecondary" />
+            <ThemedText type="small" themeColor="textSecondary">
+              {t('train.editSets')}
+            </ThemedText>
+          </Pressable>
+        </View>
+
+        {isEditing && (
+          <SessionExerciseEditor
+            exercise={exercise}
+            exerciseName={exerciseName}
+            onAddSet={async (kind) => handleEditResult(await onAddSet(exercise.id, kind))}
+            onRemoveSet={async (set) => handleEditResult(await onRemoveSet(exercise.id, set.id))}
+            onRemoveExercise={() => confirmRemoveExercise(exercise, exerciseName)}
+            onSaveNotes={async (notes) => handleEditResult(await onChangeNotes(exercise.id, notes))}
+            onMoveUp={
+              exerciseIndex > 0
+                ? async () => handleEditResult(await onMoveExercise(exercise.id, -1))
+                : undefined
+            }
+            onMoveDown={
+              exerciseIndex < session.exercises.length - 1
+                ? async () => handleEditResult(await onMoveExercise(exercise.id, 1))
+                : undefined
+            }
+            onDone={() => setEditingId(null)}
+          />
+        )}
+
+        {next !== null && !isEditing && (
+          <Button
+            variant="outline"
+            label={t('train.nextExercise', {
+              name: formatExerciseName(session.exercises[next].exerciseName, t),
+            })}
+            icon={<Icon name={Icons.chevronRight} size={18} color="accent" />}
+            onPress={() => select(next)}
+          />
+        )}
+      </>
+    );
+  }
+
   return (
     <View style={styles.container}>
-      <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-        <SessionHeader session={session} />
+      {/* "handled": tapping an empty spot closes the keyboard (number pads have no return
+          key) while buttons and fields still get their taps. Dragging also closes it. */}
+      <ScrollView
+        contentContainerStyle={[
+          styles.content,
+          !restTimer && { paddingBottom: bottomInset + Spacing.four },
+        ]}
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode="on-drag"
+        directionalLockEnabled
+        automaticallyAdjustKeyboardInsets>
+        <SessionHeader session={session} onDiscard={confirmDiscard} />
 
-        {session.exercises.map((exercise, exerciseIndex) => {
-          const workingSets = exercise.sets.filter((set) => set.kind === 'working');
-          const done = workingSets.filter((set) => set.status === 'completed').length;
-          const exerciseName = formatExerciseName(exercise.exerciseName, t);
-          const isCollapsed = collapsedIds.has(exercise.id);
-          const isEditing = editingId === exercise.id && !isCollapsed;
-          const isCardio = exercise.tracking === 'duration';
-          const targetMinutes = Math.round((exercise.targetDurationSeconds ?? 0) / 60);
-
-          return (
-            <Card key={exercise.id} style={styles.card}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={exerciseName}
-                accessibilityHint={t(isCollapsed ? 'train.expandHint' : 'train.collapseHint')}
-                accessibilityState={{ expanded: !isCollapsed }}
-                onPress={() => toggleCollapsed(exercise.id)}
-                style={styles.exerciseHeader}>
-                <ExerciseThumbnail size={56} />
-                <View style={styles.exerciseTexts}>
-                  <ThemedText type="smallBold" numberOfLines={1}>
-                    {exerciseName}
-                  </ThemedText>
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {isCardio
-                      ? t('train.targetDuration', { minutes: targetMinutes })
-                      : t('train.target', {
-                          min: exercise.targetRepsMin,
-                          max: exercise.targetRepsMax,
-                          rest: formatDuration(exercise.targetRestSeconds),
-                        })}
-                  </ThemedText>
-                </View>
-                <ThemedText
-                  type="smallBold"
-                  themeColor={done === workingSets.length ? 'accent' : 'textSecondary'}>
-                  {t('train.setsDone', { done, total: workingSets.length })}
-                </ThemedText>
-                <Icon
-                  name={isCollapsed ? Icons.chevronRight : Icons.chevronDown}
-                  color="textSecondary"
-                />
-              </Pressable>
-              {exercise.notes !== null && (
-                <ExerciseNotes notes={exercise.notes} isCollapsed={isCollapsed} />
-              )}
-              {/* Hidden instead of unmounted, so values typed but not logged yet are kept. */}
-              <View style={[styles.sets, (isCollapsed || isEditing) && styles.hidden]}>
-                <View style={styles.tableHeader} importantForAccessibility="no-hide-descendants">
-                  <ColumnTitle style={setColumns.set}>{t('set.setColumn')}</ColumnTitle>
-                  {isCardio ? (
-                    <ColumnTitle style={setColumns.value}>{t('set.minutes')}</ColumnTitle>
-                  ) : (
-                    <>
-                      <ColumnTitle style={setColumns.value}>{weightUnit}</ColumnTitle>
-                      <ColumnTitle style={setColumns.value}>{t('set.reps')}</ColumnTitle>
-                      <ColumnTitle style={setColumns.rpe}>RPE</ColumnTitle>
-                    </>
-                  )}
-                  <View style={setColumns.check}>
-                    <Icon name={Icons.check} size={14} color="textSecondary" />
-                  </View>
-                </View>
-
-                {exercise.sets.map((set, index) => {
-                  const workingNumber = exercise.sets
-                    .slice(0, index + 1)
-                    .filter((candidate) => candidate.kind === 'working').length;
-                  if (isCardio) {
-                    return (
-                      <DurationSetRow
-                        key={set.id}
-                        set={set}
-                        label={String(workingNumber)}
-                        targetMinutes={targetMinutes}
-                        onLog={(minutes) => onLogDuration(exercise.id, set, minutes)}
-                      />
-                    );
-                  }
-                  return (
-                    <SetRow
-                      key={set.id}
-                      set={set}
-                      label={set.kind === 'warmup' ? t('set.warmupShort') : String(workingNumber)}
-                      previousSet={findPreviousCompletedSet(exercise.sets, index)}
-                      onLog={(input) => onLogSet(exercise.id, set, input)}
-                    />
-                  );
-                })}
-
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={t('train.editSetsLabel', { name: exerciseName })}
-                  onPress={() => setEditingId(exercise.id)}
-                  style={styles.editButton}>
-                  <Icon name={Icons.pencil} size={16} color="textSecondary" />
-                  <ThemedText type="small" themeColor="textSecondary">
-                    {t('train.editSets')}
-                  </ThemedText>
-                </Pressable>
-              </View>
-
-              {isEditing && (
-                <SessionExerciseEditor
-                  exercise={exercise}
-                  exerciseName={exerciseName}
-                  onAddSet={async (kind) => handleEditResult(await onAddSet(exercise.id, kind))}
-                  onRemoveSet={async (set) =>
-                    handleEditResult(await onRemoveSet(exercise.id, set.id))
-                  }
-                  onRemoveExercise={() => confirmRemoveExercise(exercise, exerciseName)}
-                  onMoveUp={
-                    exerciseIndex > 0
-                      ? async () => handleEditResult(await onMoveExercise(exercise.id, -1))
-                      : undefined
-                  }
-                  onMoveDown={
-                    exerciseIndex < session.exercises.length - 1
-                      ? async () => handleEditResult(await onMoveExercise(exercise.id, 1))
-                      : undefined
-                  }
-                  onDone={() => setEditingId(null)}
-                />
-              )}
-            </Card>
-          );
-        })}
+        <ExerciseCarousel
+          exercises={session.exercises}
+          selectedIndex={selectedIndex}
+          onSelect={select}
+          renderDetail={renderDetail}
+        />
 
         <Button
-          variant="outline"
+          variant="ghost"
           label={t('train.addExercise')}
           icon={<Icon name={Icons.plus} size={18} color="accent" />}
           onPress={onAddExercise}
         />
-      </ScrollView>
 
-      <View style={styles.footer}>
-        {restTimer}
         <Button
           fullWidth
           label={t('train.finish')}
           icon={<Icon name={Icons.checkCircle} size={18} color="textOnAccent" />}
           onPress={confirmFinish}
         />
-        <Pressable accessibilityRole="button" onPress={confirmDiscard} style={styles.discardButton}>
-          <ThemedText type="smallBold" themeColor="danger">
-            {t('train.discard')}
-          </ThemedText>
-        </Pressable>
-      </View>
+      </ScrollView>
+
+      {/* Only while resting: the timer stays fixed right above the tab bar. */}
+      {restTimer && (
+        <View style={[styles.footer, { paddingBottom: bottomInset + Spacing.two }]}>
+          {restTimer}
+        </View>
+      )}
+      <KeyboardDoneBar />
     </View>
   );
 }
@@ -333,12 +355,9 @@ function ColumnTitle({ children, style }: { children: string; style: StyleProp<V
 
 const styles = StyleSheet.create({
   container: { flex: 1 },
-  content: { gap: Spacing.three, paddingBottom: Spacing.four },
-  card: { padding: 12, gap: Spacing.two },
-  exerciseHeader: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  content: { gap: Spacing.three, paddingBottom: Spacing.three },
   sets: { gap: Spacing.two },
   hidden: { display: 'none' },
-  exerciseTexts: { flex: 1, gap: 2 },
   tableHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.two },
   editButton: {
     flexDirection: 'row',
@@ -347,11 +366,9 @@ const styles = StyleSheet.create({
     gap: Spacing.one,
     minHeight: 44,
   },
-  discardButton: { minHeight: 44, alignItems: 'center', justifyContent: 'center' },
   columnTitle: { textAlign: 'center', textTransform: 'uppercase', fontSize: 12 },
   footer: {
     gap: Spacing.one,
     paddingTop: Spacing.one,
-    paddingBottom: BottomTabInset + Spacing.one,
   },
 });

@@ -42,6 +42,13 @@ import { archiveRoutine, saveRoutine } from '@/lib/database/repositories/routine
 import { formatDuration } from '@/lib/format/duration';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
+import { KeyboardDoneBar } from '@/components/ui/keyboard-done-bar';
+import {
+  AddExerciseButton,
+  addLabel,
+  countByExercise,
+} from '@/features/exercises/components/add-exercise-button';
+
 import { RoutineExerciseEditor } from '../components/routine-exercise-editor';
 import { useConfirmDeleteRoutine } from '../hooks/use-confirm-delete-routine';
 
@@ -78,7 +85,8 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
   const catalogExercises = catalog.status === 'success' ? catalog.exercises : [];
   const exercisesById: ReadonlyMap<string, Exercise> =
     catalog.status === 'success' ? catalog.byId : new Map();
-  const addedIds = new Set(exercises.map((exercise) => exercise.exerciseId));
+  /** How many times each exercise is in the routine (the same one can be added again). */
+  const addedCounts = countByExercise(exercises);
 
   // Android back button closes the picker instead of leaving the editor.
   useEffect(() => {
@@ -101,26 +109,27 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
     Alert.alert(t('planning.errorTitle'), t(`planning.errors.${error}`));
   }
 
-  function toggleExercise(exercise: Exercise) {
-    if (addedIds.has(exercise.id)) {
-      removeExercise(exercise.id);
-      return;
-    }
-    setExercises((current) => [...current, newExerciseDraft(exercise)]);
-    setExpandedId(exercise.id);
+  /**
+   * Adds the exercise, also when it's already in the routine (e.g. squats at the start and
+   * at the end). New rows get a temporary id to tell them apart; saving gives them a real one.
+   */
+  function addExercise(exercise: Exercise) {
+    const draft = { ...newExerciseDraft(exercise), id: createId() };
+    setExercises((current) => [...current, draft]);
+    setExpandedId(draft.id);
   }
 
   /** A new exercise of yours goes straight into the routine. */
   async function handleExerciseCreated(exercise: Exercise) {
     setIsCreatingExercise(false);
     await catalog.reload();
-    toggleExercise(exercise);
+    addExercise(exercise);
   }
 
   /** Puts the edited copy of an exercise in place of the old one. */
   function replaceExercise(edited: RoutineExerciseDraft) {
     setExercises((current) =>
-      current.map((exercise) => (exercise.exerciseId === edited.exerciseId ? edited : exercise)),
+      current.map((exercise) => (exercise.id === edited.id ? edited : exercise)),
     );
   }
 
@@ -128,9 +137,9 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
     setExercises((current) => moveItem(current, index, direction) ?? current);
   }
 
-  function removeExercise(exerciseId: string) {
-    setExercises((current) => current.filter((exercise) => exercise.exerciseId !== exerciseId));
-    setExpandedId((current) => (current === exerciseId ? null : current));
+  function removeExercise(draftId: string | undefined) {
+    setExercises((current) => current.filter((exercise) => exercise.id !== draftId));
+    setExpandedId((current) => (current === draftId ? null : current));
   }
 
   async function handleSave() {
@@ -176,20 +185,12 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
               exercises={catalogExercises}
               showSearch
               onCreateExercise={() => setIsCreatingExercise(true)}
-              onPressExercise={toggleExercise}
+              onPressExercise={addExercise}
               getAccessibilityLabel={(exercise, exerciseName) =>
-                addedIds.has(exercise.id)
-                  ? t('planning.alreadyAdded', { name: exerciseName })
-                  : t('planning.addExerciseNamed', { name: exerciseName })
+                addLabel(exerciseName, addedCounts.get(exercise.id) ?? 0, t)
               }
               renderTrailing={(exercise) => (
-                <View style={[styles.addCircle, { backgroundColor: theme.accent }]}>
-                  <Icon
-                    name={addedIds.has(exercise.id) ? Icons.check : Icons.plus}
-                    size={18}
-                    color="textOnAccent"
-                  />
-                </View>
+                <AddExerciseButton count={addedCounts.get(exercise.id) ?? 0} />
               )}
             />
           )}
@@ -212,7 +213,11 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
           onBack={() => router.back()}
         />
 
-        <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+        <ScrollView
+          contentContainerStyle={styles.content}
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode="interactive"
+          automaticallyAdjustKeyboardInsets>
           <View style={styles.section}>
             <ThemedText type="smallBold" themeColor="textSecondary">
               {t('planning.routineName')}
@@ -223,6 +228,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
               placeholder={t('planning.routineNamePlaceholder')}
               placeholderTextColor={theme.textSecondary}
               accessibilityLabel={t('planning.routineName')}
+              returnKeyType="done"
               style={[
                 styles.nameInput,
                 { color: theme.text, backgroundColor: theme.backgroundElement },
@@ -245,14 +251,14 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
 
             {exercises.map((draft, index) => {
               const label = exerciseLabel(draft.exerciseId);
-              const isExpanded = expandedId === draft.exerciseId;
+              const isExpanded = expandedId === draft.id;
               return (
-                <Card key={draft.exerciseId} style={styles.exerciseCard}>
+                <Card key={draft.id} style={styles.exerciseCard}>
                   <Pressable
                     accessibilityRole="button"
                     accessibilityLabel={t('planning.editExercise', { name: label })}
                     accessibilityState={{ expanded: isExpanded }}
-                    onPress={() => setExpandedId(isExpanded ? null : draft.exerciseId)}
+                    onPress={() => setExpandedId(isExpanded ? null : (draft.id ?? null))}
                     style={styles.exerciseHeader}>
                     <ThemedText type="smallBold" themeColor="textSecondary" style={styles.index}>
                       {index + 1}
@@ -286,7 +292,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
                       draft={draft}
                       exerciseName={label}
                       onChange={replaceExercise}
-                      onRemove={() => removeExercise(draft.exerciseId)}
+                      onRemove={() => removeExercise(draft.id)}
                       onMoveUp={index > 0 ? () => moveExercise(index, -1) : undefined}
                       onMoveDown={
                         index < exercises.length - 1 ? () => moveExercise(index, 1) : undefined
@@ -318,6 +324,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
             </Pressable>
           )}
         </ScrollView>
+        <KeyboardDoneBar />
 
         <View style={styles.footer}>
           <Button
@@ -354,13 +361,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: Spacing.two,
     minHeight: 48,
-  },
-  addCircle: {
-    width: 32,
-    height: 32,
-    borderRadius: Radius.pill,
-    alignItems: 'center',
-    justifyContent: 'center',
   },
   footer: { paddingVertical: Spacing.three },
 });

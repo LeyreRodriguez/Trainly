@@ -10,6 +10,13 @@ export type SetCountChange = {
   workingDelta: number;
 };
 
+/** A kept exercise whose rest was changed during the workout. */
+export type RestChange = {
+  exerciseName: ExerciseName;
+  fromSeconds: number;
+  toSeconds: number;
+};
+
 /** What today's workout changed compared with its routine. */
 export type RoutineChanges = {
   addedExercises: number;
@@ -17,6 +24,9 @@ export type RoutineChanges = {
   /** The exercises kept from the routine are in a different order. */
   reordered: boolean;
   setChanges: SetCountChange[];
+  restChanges: RestChange[];
+  /** Kept exercises whose details were changed during the workout. */
+  notesChanges: ExerciseName[];
 };
 
 function countSets(exercise: SessionExercise, kind: SetKind): number {
@@ -45,7 +55,8 @@ function matchExercises(
 
 /**
  * The routine as it would look with today's structure: same exercises, order and set counts
- * (pending sets the user kept count too). Kept exercises keep their id, reps, rest and details;
+ * (pending sets the user kept count too). Kept exercises keep their id and reps, and take
+ * today's rest and details (changed during the workout or not);
  * new ones take the targets they had in the workout.
  */
 export function sessionToRoutineDraft(routine: Routine, session: WorkoutSession): RoutineDraft {
@@ -64,9 +75,9 @@ export function sessionToRoutineDraft(routine: Routine, session: WorkoutSession)
             ...counts,
             targetRepsMin: routineExercise.targetRepsMin,
             targetRepsMax: routineExercise.targetRepsMax,
-            targetRestSeconds: routineExercise.targetRestSeconds,
+            targetRestSeconds: sessionExercise.targetRestSeconds,
             targetDurationSeconds: routineExercise.targetDurationSeconds,
-            notes: routineExercise.notes ?? '',
+            notes: sessionExercise.notes ?? '',
           };
         }
         return {
@@ -109,16 +120,39 @@ export function diffSessionAgainstRoutine(
     }
   }
 
+  const restChanges: RestChange[] = kept.flatMap(({ sessionExercise, routineExercise }) =>
+    routineExercise && routineExercise.targetRestSeconds !== sessionExercise.targetRestSeconds
+      ? [
+          {
+            exerciseName: sessionExercise.exerciseName,
+            fromSeconds: routineExercise.targetRestSeconds,
+            toSeconds: sessionExercise.targetRestSeconds,
+          },
+        ]
+      : [],
+  );
+
+  const notesChanges = kept
+    .filter(
+      ({ sessionExercise, routineExercise }) =>
+        routineExercise && (routineExercise.notes ?? null) !== (sessionExercise.notes ?? null),
+    )
+    .map(({ sessionExercise }) => sessionExercise.exerciseName);
+
   const changes: RoutineChanges = {
     addedExercises: pairs.length - kept.length,
     removedExercises: routine.exercises.length - kept.length,
     reordered: routineOrder.some((id, index) => id !== sessionOrder[index]),
     setChanges,
+    restChanges,
+    notesChanges,
   };
   const hasChanges =
     changes.addedExercises > 0 ||
     changes.removedExercises > 0 ||
     changes.reordered ||
-    changes.setChanges.length > 0;
+    changes.setChanges.length > 0 ||
+    changes.restChanges.length > 0 ||
+    changes.notesChanges.length > 0;
   return hasChanges ? changes : null;
 }

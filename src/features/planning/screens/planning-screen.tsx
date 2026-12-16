@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon, Icons } from '@/components/ui/icon';
 import { HeaderIconButton, ScreenHeader } from '@/components/ui/screen-header';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import {
   addMonths,
   buildDayEvents,
@@ -21,6 +21,7 @@ import {
 } from '@/domain/calendar';
 import { fromLocalDate, type LocalDate, toLocalDate } from '@/domain/local-date';
 import type { Routine } from '@/domain/routine';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 
 import { DayEventRow } from '../components/day-event-row';
@@ -30,6 +31,7 @@ import { usePlanningCalendar } from '../hooks/use-planning-calendar';
 
 export default function PlanningScreen() {
   const { t, i18n } = useTranslation();
+  const tabBarInset = useTabBarInset();
   const theme = useTheme();
   const router = useRouter();
 
@@ -158,7 +160,8 @@ export default function PlanningScreen() {
             />
           }
         />
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + Spacing.four }]}>
           <MonthCalendar
             month={month}
             today={today}
@@ -211,7 +214,7 @@ export default function PlanningScreen() {
 const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, paddingHorizontal: Spacing.four },
-  content: { gap: Spacing.four, paddingBottom: BottomTabInset + Spacing.four },
+  content: { gap: Spacing.four },
   status: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.four },
   section: { gap: Spacing.two },
   sectionTitle: { fontSize: 18, lineHeight: 24 },

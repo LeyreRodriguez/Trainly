@@ -37,7 +37,7 @@ function EditRoutineStatus({ status, onRetry }: EditRoutineStatusProps) {
 
   return (
     <ThemedView style={styles.container}>
-      <SafeAreaView style={styles.safeArea}>
+      <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
         <ScreenHeader title={t('planning.editRoutine')} onBack={() => router.back()} />
         <View style={styles.centered}>
           {status === 'loading' && <ActivityIndicator color={theme.accent} />}

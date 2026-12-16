@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Pressable, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
+import { keyboardDoneBarId } from '@/components/ui/keyboard-done-bar';
 import { Icon, Icons } from '@/components/ui/icon';
 import { Radius, Spacing } from '@/constants/theme';
 import { isDurationSet, type WorkoutSet } from '@/domain/workout-session';
@@ -54,6 +55,8 @@ export function DurationSetRow({ set, label, targetMinutes, onLog }: DurationSet
             onChangeText={setMinutesText}
             editable={!completed}
             keyboardType="number-pad"
+            returnKeyType="done"
+            inputAccessoryViewID={keyboardDoneBarId}
             placeholder={String(targetMinutes)}
             placeholderTextColor={theme.textSecondary}
             accessibilityLabel={t('set.minutesLabel', { label })}

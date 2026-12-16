@@ -15,6 +15,7 @@ import { IconBadge } from '@/components/ui/icon-badge';
 import { ListRow } from '@/components/ui/list-row';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { SegmentedControl } from '@/components/ui/segmented-control';
+import { KeyboardDoneBar } from '@/components/ui/keyboard-done-bar';
 import { Stepper } from '@/components/ui/stepper';
 import { Radius, Spacing } from '@/constants/theme';
 import {
@@ -126,9 +127,14 @@ export function ProfileModal({ visible, onClose, onDataReplaced }: ProfileModalP
             title={titles[page]}
             onBack={page === 'main' ? onClose : () => setPage('main')}
           />
-          <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
+          <ScrollView
+            contentContainerStyle={styles.content}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="interactive"
+            automaticallyAdjustKeyboardInsets>
             {renderPage()}
           </ScrollView>
+          <KeyboardDoneBar />
         </SafeAreaView>
       </ThemedView>
     </Modal>
@@ -237,6 +243,7 @@ function EditPage({
           placeholder={t('profile.namePlaceholder')}
           placeholderTextColor={theme.textSecondary}
           accessibilityLabel={t('profile.name')}
+          returnKeyType="done"
           maxLength={maxDisplayNameLength}
           autoCapitalize="words"
           style={[styles.input, { color: theme.text, backgroundColor: theme.backgroundElement }]}

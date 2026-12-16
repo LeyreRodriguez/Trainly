@@ -6,7 +6,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 
 import { ProfileModal } from '@/features/profile/components/profile-modal';
@@ -21,6 +22,7 @@ import { useHomeSummary } from '../hooks/use-home-summary';
 
 export default function HomeScreen() {
   const { t } = useTranslation();
+  const tabBarInset = useTabBarInset();
   const theme = useTheme();
   const { state, reload } = useHomeSummary();
   const [isProfileOpen, setIsProfileOpen] = useState(false);
@@ -64,7 +66,8 @@ export default function HomeScreen() {
   return (
     <ThemedView style={styles.container}>
       <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
-        <ScrollView contentContainerStyle={styles.content}>
+        <ScrollView
+          contentContainerStyle={[styles.content, { paddingBottom: tabBarInset + Spacing.four }]}>
           <BrandHeader onOpenProfile={() => setIsProfileOpen(true)} />
           <GreetingCard now={new Date()} displayName={profile.displayName} />
           {renderContent()}
@@ -86,7 +89,6 @@ const styles = StyleSheet.create({
     gap: Spacing.three,
     paddingHorizontal: Spacing.four,
     paddingTop: Spacing.three,
-    paddingBottom: BottomTabInset + Spacing.four,
   },
   status: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
   section: { gap: Spacing.two },

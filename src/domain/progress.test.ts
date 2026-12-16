@@ -1,10 +1,13 @@
 import {
+  cardioProgress,
   type CompletedSession,
   estimatedOneRepMax,
   exerciseProgress,
   overallStats,
   summarizeSession,
+  trainedCardioExercises,
   trainedExercises,
+  weeklyCardioMinutes,
   weeklyVolume,
 } from './progress';
 import type { SessionExercise, WorkoutSet } from './workout-session';
@@ -182,5 +185,52 @@ describe('cardio sets', () => {
 
   it('are left out of the strength exercises', () => {
     expect(trainedExercises([workout]).map((item) => item.exerciseId)).toEqual(['squat']);
+  });
+});
+
+describe('cardio progress', () => {
+  const treadmill = (minutes: number[]) => ({
+    ...exercise(
+      'treadmill',
+      minutes.map((value, index) => cardio(`c${index}`, value)),
+    ),
+    tracking: 'duration' as const,
+  });
+  const sessions = [
+    session('s1', localIso(2026, 12, 1), [treadmill([20])]),
+    session('s2', localIso(2026, 12, 9), [
+      treadmill([27, 5]),
+      exercise('squat', [logged('a', 100, 5)]),
+    ]),
+    session('s3', localIso(2026, 12, 10), [treadmill([25])]),
+  ];
+  const now = new Date(2026, 11, 11, 12);
+
+  it('adds cardio minutes per week, oldest first', () => {
+    const weeks = weeklyCardioMinutes(sessions, now, 3);
+    expect(weeks.map((week) => week.minutes)).toEqual([0, 20, 57]);
+  });
+
+  it('lists only exercises with cardio sets', () => {
+    expect(
+      trainedCardioExercises(sessions).map((item) => [item.exerciseId, item.sessions]),
+    ).toEqual([['treadmill', 3]]);
+  });
+
+  it('gives minutes per workout, the total and the longest one with its date', () => {
+    expect(cardioProgress(sessions, 'treadmill')).toEqual({
+      points: [
+        { date: localIso(2026, 12, 1), minutes: 20 },
+        { date: localIso(2026, 12, 9), minutes: 32 },
+        { date: localIso(2026, 12, 10), minutes: 25 },
+      ],
+      totalMinutes: 77,
+      longest: { date: localIso(2026, 12, 9), minutes: 32 },
+    });
+    expect(cardioProgress(sessions, 'bike')).toEqual({
+      points: [],
+      totalMinutes: 0,
+      longest: null,
+    });
   });
 });

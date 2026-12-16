@@ -7,8 +7,9 @@ import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
 import { Button } from '@/components/ui/button';
 import { ScreenHeader } from '@/components/ui/screen-header';
-import { BottomTabInset, Spacing } from '@/constants/theme';
+import { Spacing } from '@/constants/theme';
 import type { CompletedSession } from '@/domain/progress';
+import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 
 import { SessionRow } from '../components/session-row';
@@ -41,6 +42,7 @@ function groupByMonth(sessions: readonly CompletedSession[], locale: string): Mo
 /** Every finished workout, grouped by month. */
 export default function HistoryScreen() {
   const { t, i18n } = useTranslation();
+  const tabBarInset = useTabBarInset();
   const theme = useTheme();
   const router = useRouter();
   const { state, reload } = useCompletedSessions();
@@ -62,7 +64,7 @@ export default function HistoryScreen() {
             sections={groupByMonth(state.sessions, i18n.language)}
             keyExtractor={(session) => session.id}
             stickySectionHeadersEnabled={false}
-            contentContainerStyle={styles.list}
+            contentContainerStyle={[styles.list, { paddingBottom: tabBarInset + Spacing.four }]}
             ItemSeparatorComponent={() => <View style={styles.separator} />}
             ListEmptyComponent={
               <ThemedText type="small" themeColor="textSecondary">
@@ -109,7 +111,7 @@ const styles = StyleSheet.create({
   container: { flex: 1 },
   safeArea: { flex: 1, paddingHorizontal: Spacing.four },
   status: { alignItems: 'center', gap: Spacing.two, paddingVertical: Spacing.five },
-  list: { paddingBottom: BottomTabInset + Spacing.four },
+  list: {},
   separator: { height: Spacing.two },
   sectionHeader: {
     flexDirection: 'row',
