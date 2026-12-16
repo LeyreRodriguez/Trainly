@@ -28,6 +28,33 @@ export const muscleGroups: readonly MuscleGroup[] = [
   'cardio',
 ];
 
+/** What an exercise is done with. */
+export type Equipment =
+  | 'barbell'
+  | 'dumbbell'
+  | 'machine'
+  | 'cable'
+  | 'smith'
+  | 'kettlebell'
+  | 'bodyweight'
+  | 'band'
+  | 'cardioMachine'
+  | 'other';
+
+/** Every kind of equipment, in the order the app lists them. */
+export const equipmentTypes: readonly Equipment[] = [
+  'barbell',
+  'dumbbell',
+  'machine',
+  'cable',
+  'smith',
+  'kettlebell',
+  'bodyweight',
+  'band',
+  'cardioMachine',
+  'other',
+];
+
 /** How an exercise is logged: load and reps, or only time (treadmill, bike…). */
 export type ExerciseTracking = 'weightReps' | 'duration';
 
@@ -39,6 +66,8 @@ export type Exercise = {
   name: ExerciseName;
   primaryMuscleGroup: MuscleGroup;
   tracking: ExerciseTracking;
+  /** Null for exercises you created before equipment existed. */
+  equipment: Equipment | null;
   /** Archived instead of deleted, so past workouts keep their reference. */
   archivedAt: IsoDateTime | null;
 };

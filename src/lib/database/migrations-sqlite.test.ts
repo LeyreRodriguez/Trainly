@@ -1,6 +1,7 @@
 /**
  * @jest-environment node
  */
+import { equipmentTypes } from '@/domain/exercise';
 import { migrations } from './migrations';
 
 /** The bit of Node's built-in SQLite these tests use (the app has no Node type definitions). */
@@ -95,5 +96,91 @@ describe('weekly plans migration', () => {
     db.exec("DELETE FROM routines WHERE id = 'r1'");
     expect(db.prepare('SELECT * FROM recurring_workouts').all()).toEqual([]);
     expect(db.prepare('SELECT * FROM recurring_workout_skips').all()).toEqual([]);
+  });
+});
+
+describe('exercise GIFs migration', () => {
+  const insert = (id: string, exerciseId: string, url: string) =>
+    `INSERT INTO exercise_media (id, exercise_id, gif_url, updated_at) VALUES ('${id}', '${exerciseId}', '${url}', 't')`;
+  const catalogId = () =>
+    (
+      migratedDatabase()
+        .prepare("SELECT id FROM exercises WHERE name_kind = 'catalog' LIMIT 1")
+        .get() as { id: string }
+    ).id;
+
+  it('stores a secure link for a catalog exercise', () => {
+    const db = migratedDatabase();
+    db.exec(insert('m1', catalogId(), 'https://example.com/a.gif'));
+    expect(db.prepare('SELECT gif_url FROM exercise_media').all()).toEqual([
+      { gif_url: 'https://example.com/a.gif' },
+    ]);
+  });
+
+  it.each([
+    [
+      'plain http',
+      (db: DatabaseSync) => db.exec(insert('m1', catalogId(), 'http://example.com/a.gif')),
+    ],
+    [
+      'a missing exercise',
+      (db: DatabaseSync) => db.exec(insert('m1', 'nope', 'https://example.com/a.gif')),
+    ],
+    [
+      'two GIFs for one exercise',
+      (db: DatabaseSync) => {
+        db.exec(insert('m1', catalogId(), 'https://example.com/a.gif'));
+        db.exec(insert('m2', catalogId(), 'https://example.com/b.gif'));
+      },
+    ],
+  ])('rejects %s', (_, run) => {
+    expect(() => run(migratedDatabase())).toThrow();
+  });
+});
+
+describe('exercise equipment migration', () => {
+  it('gives every catalog exercise its equipment', () => {
+    const db = migratedDatabase();
+    expect(
+      db
+        .prepare("SELECT id FROM exercises WHERE name_kind = 'catalog' AND equipment IS NULL")
+        .all(),
+    ).toEqual([]);
+  });
+
+  it('only uses known equipment', () => {
+    const rows = migratedDatabase().prepare('SELECT DISTINCT equipment FROM exercises').all() as {
+      equipment: string;
+    }[];
+    for (const { equipment } of rows) {
+      expect(equipmentTypes).toContain(equipment);
+    }
+  });
+
+  it.each([
+    ['catalog-back-squat', 'barbell'],
+    ['catalog-lateral-raise', 'dumbbell'],
+    ['catalog-leg-press', 'machine'],
+    ['catalog-face-pull', 'cable'],
+    ['catalog-smith-squat', 'smith'],
+    ['catalog-pull-up', 'bodyweight'],
+    ['catalog-treadmill-run', 'cardioMachine'],
+  ])('%s is done with %s', (id, equipment) => {
+    expect(
+      migratedDatabase().prepare(`SELECT equipment FROM exercises WHERE id = '${id}'`).get(),
+    ).toEqual({ equipment });
+  });
+
+  it('rejects unknown equipment and keeps it empty for your own exercises', () => {
+    const db = migratedDatabase();
+    expect(() =>
+      db.exec("UPDATE exercises SET equipment = 'trampoline' WHERE id = 'catalog-pull-up'"),
+    ).toThrow();
+    db.exec(
+      "INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group, tracking) VALUES ('c1', 'custom', 'Mine', 'back', 'weightReps')",
+    );
+    expect(db.prepare("SELECT equipment FROM exercises WHERE id = 'c1'").get()).toEqual({
+      equipment: null,
+    });
   });
 });

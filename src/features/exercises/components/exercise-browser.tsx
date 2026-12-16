@@ -4,12 +4,11 @@ import { useTranslation } from 'react-i18next';
 import { FlatList, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 
 import { ThemedText } from '@/components/themed-text';
-import { Button } from '@/components/ui/button';
 import { Chip } from '@/components/ui/chip';
 import { Icon, Icons } from '@/components/ui/icon';
 import { ListRow } from '@/components/ui/list-row';
 import { Radius, Spacing } from '@/constants/theme';
-import type { Exercise, MuscleGroup } from '@/domain/exercise';
+import { type Equipment, equipmentTypes, type Exercise, type MuscleGroup } from '@/domain/exercise';
 import { useTheme } from '@/hooks/use-theme';
 import { formatExerciseName } from '@/lib/i18n/exercise-name';
 
@@ -24,8 +23,6 @@ type ExerciseBrowserProps = {
   renderTrailing?: (exercise: Exercise) => ReactNode;
   getAccessibilityLabel?: (exercise: Exercise, name: string) => string;
   contentPaddingBottom?: number;
-  /** Shows a "Crear ejercicio" button above the list. */
-  onCreateExercise?: () => void;
 };
 
 /** Lowercase without accents, so "presion" matches "Presión". */
@@ -44,21 +41,24 @@ export function ExerciseBrowser({
   renderTrailing,
   getAccessibilityLabel,
   contentPaddingBottom = Spacing.four,
-  onCreateExercise,
 }: ExerciseBrowserProps) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const [filter, setFilter] = useState<MuscleFilter>('all');
+  const [equipmentFilter, setEquipmentFilter] = useState<Equipment | 'all'>('all');
   const [query, setQuery] = useState('');
 
   const groups = [...new Set(exercises.map((exercise) => exercise.primaryMuscleGroup))];
   const filters: MuscleFilter[] = ['all', ...groups];
+  const presentEquipment = new Set(exercises.map((exercise) => exercise.equipment));
+  const equipmentFilters = equipmentTypes.filter((type) => presentEquipment.has(type));
   const normalizedQuery = normalize(query.trim());
   const visible = exercises
     .map((exercise) => ({ exercise, name: formatExerciseName(exercise.name, t) }))
     .filter(
       ({ exercise, name }) =>
         (filter === 'all' || exercise.primaryMuscleGroup === filter) &&
+        (equipmentFilter === 'all' || exercise.equipment === equipmentFilter) &&
         normalize(name).includes(normalizedQuery),
     )
     // Alphabetical in the current language, so a long catalog is easy to scan.
@@ -95,22 +95,34 @@ export function ExerciseBrowser({
           />
         ))}
       </ScrollView>
+      {equipmentFilters.length > 1 && (
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          style={styles.chipsScroll}
+          contentContainerStyle={styles.chips}>
+          <Chip
+            label={t('equipment.all')}
+            accessibilityLabel={t('equipment.allLabel')}
+            selected={equipmentFilter === 'all'}
+            onPress={() => setEquipmentFilter('all')}
+          />
+          {equipmentFilters.map((type) => (
+            <Chip
+              key={type}
+              label={t(`equipment.${type}`)}
+              accessibilityLabel={t('equipment.filterLabel', { equipment: t(`equipment.${type}`) })}
+              selected={equipmentFilter === type}
+              onPress={() => setEquipmentFilter(type)}
+            />
+          ))}
+        </ScrollView>
+      )}
       <FlatList
         data={visible}
         keyExtractor={({ exercise }) => exercise.id}
         keyboardShouldPersistTaps="handled"
         contentContainerStyle={[styles.list, { paddingBottom: contentPaddingBottom }]}
-        ListHeaderComponent={
-          onCreateExercise ? (
-            <Button
-              variant="outline"
-              fullWidth
-              label={t('customExercise.createTitle')}
-              icon={<Icon name={Icons.plus} size={16} color="accent" />}
-              onPress={onCreateExercise}
-            />
-          ) : undefined
-        }
         ListEmptyComponent={
           <ThemedText type="small" themeColor="textSecondary">
             {normalizedQuery ? t('planning.noSearchResults') : t('train.noExercises')}
@@ -119,12 +131,14 @@ export function ExerciseBrowser({
         renderItem={({ item: { exercise, name } }) => (
           <ListRow
             title={name}
-            subtitle={
-              exercise.name.kind === 'custom'
-                ? `${t(`muscleGroups.${exercise.primaryMuscleGroup}`)} · ${t('customExercise.ownTag')}`
-                : t(`muscleGroups.${exercise.primaryMuscleGroup}`)
-            }
-            leading={<ExerciseThumbnail size={56} />}
+            subtitle={[
+              t(`muscleGroups.${exercise.primaryMuscleGroup}`),
+              exercise.equipment ? t(`equipment.${exercise.equipment}`) : null,
+              exercise.name.kind === 'custom' ? t('customExercise.ownTag') : null,
+            ]
+              .filter(Boolean)
+              .join(' · ')}
+            leading={<ExerciseThumbnail exerciseId={exercise.id} size={56} />}
             trailing={renderTrailing?.(exercise)}
             accessibilityLabel={getAccessibilityLabel?.(exercise, name)}
             onPress={onPressExercise ? () => onPressExercise(exercise) : undefined}

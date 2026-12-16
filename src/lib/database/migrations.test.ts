@@ -6,7 +6,9 @@ describe('exercise catalog seeds', () => {
   const seededKeys = [...migrations.join('\n').matchAll(/'exercises\.(\w+)'/g)].map(
     ([, key]) => key,
   );
-  const seededIds = [...migrations.join('\n').matchAll(/'(catalog-[\w-]+)'/g)].map(([, id]) => id);
+  const seededIds = [...migrations.join('\n').matchAll(/\('(catalog-[\w-]+)', 'catalog'/g)].map(
+    ([, id]) => id,
+  );
 
   it('seeds the full catalog', () => {
     expect(seededKeys.length).toBeGreaterThan(150);

@@ -1,6 +1,12 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
-import type { Exercise, ExerciseName, ExerciseTracking, MuscleGroup } from '@/domain/exercise';
+import type {
+  Equipment,
+  Exercise,
+  ExerciseName,
+  ExerciseTracking,
+  MuscleGroup,
+} from '@/domain/exercise';
 
 type ExerciseRow = {
   id: string;
@@ -8,6 +14,7 @@ type ExerciseRow = {
   name_value: string;
   primary_muscle_group: MuscleGroup;
   tracking: ExerciseTracking;
+  equipment: Equipment | null;
   archived_at: string | null;
 };
 
@@ -25,6 +32,7 @@ function toExercise(row: ExerciseRow): Exercise {
     name: toExerciseName(row.name_kind, row.name_value),
     primaryMuscleGroup: row.primary_muscle_group,
     tracking: row.tracking,
+    equipment: row.equipment,
     archivedAt: row.archived_at,
   };
 }
@@ -55,24 +63,4 @@ export async function getExercisesByIds(
     ...ids,
   );
   return new Map(rows.map((row) => [row.id, toExercise(row)]));
-}
-
-/** Inserts or updates an exercise (used for the ones you create). */
-export async function saveExercise(db: SQLiteDatabase, exercise: Exercise): Promise<void> {
-  await db.runAsync(
-    `INSERT INTO exercises (id, name_kind, name_value, primary_muscle_group, tracking, archived_at)
-     VALUES (?, ?, ?, ?, ?, ?)
-     ON CONFLICT (id) DO UPDATE SET
-       name_kind = excluded.name_kind,
-       name_value = excluded.name_value,
-       primary_muscle_group = excluded.primary_muscle_group,
-       tracking = excluded.tracking,
-       archived_at = excluded.archived_at`,
-    exercise.id,
-    exercise.name.kind,
-    exerciseNameValue(exercise.name),
-    exercise.primaryMuscleGroup,
-    exercise.tracking,
-    exercise.archivedAt,
-  );
 }

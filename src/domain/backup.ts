@@ -5,7 +5,7 @@ import type { IsoDateTime } from './ids';
  * restores exactly what was saved. Catalog exercises are not included: the app ships them.
  * Bump `backupVersion` (and keep reading older ones) whenever a table changes.
  */
-export const backupVersion = 2;
+export const backupVersion = 3;
 export const backupApp = 'trainly';
 
 type ColumnType = 'string' | 'string?' | 'integer' | 'integer?' | 'number?' | readonly string[]; // one of these values
@@ -82,6 +82,10 @@ export const backupTables = {
     table: 'recurring_workout_skips',
     columns: { id: 'string', recurring_workout_id: 'string', skipped_date: 'string' },
   },
+  exerciseMedia: {
+    table: 'exercise_media',
+    columns: { id: 'string', exercise_id: 'string', gif_url: 'string', updated_at: 'string' },
+  },
   sessions: {
     table: 'workout_sessions',
     columns: {
@@ -132,8 +136,14 @@ export const backupTables = {
 export type BackupSection = keyof typeof backupTables;
 export const backupSections = Object.keys(backupTables) as BackupSection[];
 
-/** Tables added in version 2 (weekly plans). A version 1 backup simply has none of them. */
-const addedInVersion2: readonly BackupSection[] = ['recurringWorkouts', 'recurringWorkoutSkips'];
+/**
+ * Tables each older version didn't have yet: version 2 added weekly plans, version 3 the
+ * exercise GIFs. An older backup is read as if those tables were empty.
+ */
+const missingInVersion: Record<number, readonly BackupSection[]> = {
+  1: ['recurringWorkouts', 'recurringWorkoutSkips', 'exerciseMedia'],
+  2: ['exerciseMedia'],
+};
 
 /** A stored row: column name → value. */
 export type BackupRow = Record<string, string | number | null>;
@@ -228,7 +238,11 @@ function referencesError(
   const customIds = ids('customExercises');
   const knownExercise = (row: BackupRow) =>
     customIds.has(row.exercise_id) || catalogExerciseIds.has(String(row.exercise_id));
-  if (!data.routineExercises.every(knownExercise) || !data.sessionExercises.every(knownExercise)) {
+  if (
+    !data.routineExercises.every(knownExercise) ||
+    !data.sessionExercises.every(knownExercise) ||
+    !data.exerciseMedia.every(knownExercise)
+  ) {
     return 'unknownExercise';
   }
   return null;
@@ -252,13 +266,11 @@ export function parseBackup(
   if (!isPlainObject(json) || json.app !== backupApp) {
     return { ok: false, error: 'notABackup' };
   }
-  if (json.version !== backupVersion && json.version !== 1) {
+  const missing = json.version === backupVersion ? [] : missingInVersion[json.version as number];
+  if (typeof json.version !== 'number' || missing === undefined) {
     return { ok: false, error: 'unsupportedVersion' };
   }
-  const expectedSections =
-    json.version === 1
-      ? backupSections.filter((section) => !addedInVersion2.includes(section))
-      : backupSections;
+  const expectedSections = backupSections.filter((section) => !missing.includes(section));
   if (
     !hasExactKeys(json, ['app', 'version', 'exportedAt', 'data']) ||
     typeof json.exportedAt !== 'string' ||
@@ -267,11 +279,10 @@ export function parseBackup(
   ) {
     return { ok: false, error: 'invalidData' };
   }
-  // Older backups are read as if the newer tables were empty.
-  const data: Record<string, unknown> =
-    json.version === 1
-      ? { ...json.data, ...Object.fromEntries(addedInVersion2.map((section) => [section, []])) }
-      : json.data;
+  const data: Record<string, unknown> = {
+    ...json.data,
+    ...Object.fromEntries(missing.map((section) => [section, []])),
+  };
   for (const section of backupSections) {
     const rows = data[section];
     const { columns } = backupTables[section];
@@ -298,6 +309,7 @@ export type BackupSummary = {
   customExercises: number;
   plannedWorkouts: number;
   weeklyPlans: number;
+  gifs: number;
 };
 
 /** What the import confirmation shows. Archived routines don't count as routines. */
@@ -311,5 +323,6 @@ export function summarizeBackup(backup: Backup): BackupSummary {
     customExercises: data.customExercises.filter((row) => row.archived_at === null).length,
     plannedWorkouts: data.plannedWorkouts.length,
     weeklyPlans: data.recurringWorkouts.length,
+    gifs: data.exerciseMedia.length,
   };
 }

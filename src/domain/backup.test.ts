@@ -66,6 +66,14 @@ function sampleData(): Record<BackupSection, BackupRow[]> {
         created_at: exportedAt,
       },
     ],
+    exerciseMedia: [
+      {
+        id: 'm1',
+        exercise_id: 'catalog-back-squat',
+        gif_url: 'https://example.com/squat.gif',
+        updated_at: exportedAt,
+      },
+    ],
     recurringWorkoutSkips: [{ id: 'sk1', recurring_workout_id: 'rw1', skipped_date: '2026-12-21' }],
     sessions: [
       {
@@ -161,7 +169,7 @@ describe('parseBackup rejects', () => {
   });
 
   it('another version', () => {
-    expect(parseChanged((json) => (json.version = 3))).toEqual({
+    expect(parseChanged((json) => (json.version = 4))).toEqual({
       ok: false,
       error: 'unsupportedVersion',
     });
@@ -202,6 +210,13 @@ describe('parseBackup rejects', () => {
     expect(parseChanged(change)).toEqual({ ok: false, error: 'brokenReferences' });
   });
 
+  it('a GIF of an exercise that is neither in the backup nor in the catalog', () => {
+    expect(parseChanged((json) => (json.data.exerciseMedia[0].exercise_id = 'gone'))).toEqual({
+      ok: false,
+      error: 'unknownExercise',
+    });
+  });
+
   it('exercises that are neither in the backup nor in the catalog', () => {
     expect(parseChanged((json) => (json.data.routineExercises[0].exercise_id = 'gone'))).toEqual({
       ok: false,
@@ -220,6 +235,7 @@ describe('summarizeBackup', () => {
       customExercises: 1,
       plannedWorkouts: 1,
       weeklyPlans: 1,
+      gifs: 1,
     });
   });
 });
@@ -230,6 +246,7 @@ describe('version 1 backups (before weekly plans)', () => {
     json.version = 1;
     delete json.data.recurringWorkouts;
     delete json.data.recurringWorkoutSkips;
+    delete json.data.exerciseMedia;
     return json;
   }
 
@@ -237,7 +254,8 @@ describe('version 1 backups (before weekly plans)', () => {
     const result = parseBackup(JSON.stringify(versionOne()), catalogIds);
     expect(result.ok).toBe(true);
     if (result.ok) {
-      expect(result.backup.version).toBe(2);
+      expect(result.backup.version).toBe(3);
+      expect(result.backup.data.exerciseMedia).toEqual([]);
       expect(result.backup.data.recurringWorkouts).toEqual([]);
       expect(result.backup.data.recurringWorkoutSkips).toEqual([]);
       expect(result.backup.data.plannedWorkouts).toHaveLength(1);
@@ -251,5 +269,19 @@ describe('version 1 backups (before weekly plans)', () => {
       ok: false,
       error: 'invalidData',
     });
+  });
+});
+
+describe('version 2 backups (before exercise GIFs)', () => {
+  it('are still read, with no GIFs', () => {
+    const json = JSON.parse(text());
+    json.version = 2;
+    delete json.data.exerciseMedia;
+    const result = parseBackup(JSON.stringify(json), catalogIds);
+    expect(result.ok).toBe(true);
+    if (result.ok) {
+      expect(result.backup.data.exerciseMedia).toEqual([]);
+      expect(result.backup.data.recurringWorkouts).toHaveLength(1);
+    }
   });
 });

@@ -16,7 +16,7 @@ import { Radius, Spacing } from '@/constants/theme';
 import type { SessionExercise } from '@/domain/workout-session';
 import { ExerciseMedia } from '@/features/exercises/components/exercise-media';
 import { useTheme } from '@/hooks/use-theme';
-import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { formatExerciseEquipment, formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import { exerciseCompletion } from '../workout-progress';
 
@@ -135,6 +135,7 @@ export function ExerciseCarousel({
           {exercises.map((exercise, index) => {
             const isSelected = index === selectedIndex;
             const name = formatExerciseName(exercise.exerciseName, t);
+            const equipment = formatExerciseEquipment(exercise.exerciseId, t);
             const { done, total, isComplete } = exerciseCompletion(exercise);
             return (
               <View
@@ -151,21 +152,32 @@ export function ExerciseCarousel({
                       : { ...current, [exercise.id]: height },
                   );
                 }}>
-                <ExerciseMedia exerciseName={name} />
+                <ExerciseMedia
+                  exerciseId={exercise.exerciseId}
+                  exerciseName={name}
+                  isActive={isSelected}
+                />
                 <View
                   accessible
                   accessibilityRole="header"
                   accessibilityLabel={t('train.carouselPage', {
                     index: index + 1,
                     count: exercises.length,
-                    name,
+                    name: equipment ? `${name}, ${equipment}` : name,
                     done,
                     total,
                   })}
                   style={styles.titleRow}>
-                  <ThemedText type="subtitle" numberOfLines={2} style={styles.name}>
-                    {name}
-                  </ThemedText>
+                  <View style={styles.name}>
+                    <ThemedText type="subtitle" numberOfLines={2}>
+                      {name}
+                    </ThemedText>
+                    {equipment && (
+                      <ThemedText type="small" themeColor="textSecondary">
+                        {equipment}
+                      </ThemedText>
+                    )}
+                  </View>
                   <View
                     style={[
                       styles.progress,

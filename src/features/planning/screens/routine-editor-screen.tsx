@@ -34,13 +34,12 @@ import {
   type RoutineValidationError,
 } from '@/domain/routine-rules';
 import { ExerciseBrowser } from '@/features/exercises/components/exercise-browser';
-import { ExerciseFormModal } from '@/features/exercises/components/exercise-form-modal';
 import { ExerciseThumbnail } from '@/features/exercises/components/exercise-thumbnail';
 import { useExerciseCatalog } from '@/features/exercises/hooks/use-exercise-catalog';
 import { useTheme } from '@/hooks/use-theme';
 import { archiveRoutine, saveRoutine } from '@/lib/database/repositories/routine-repository';
 import { formatDuration } from '@/lib/format/duration';
-import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { formatExerciseLabel } from '@/lib/i18n/exercise-name';
 
 import { KeyboardDoneBar } from '@/components/ui/keyboard-done-bar';
 import {
@@ -79,7 +78,6 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
   );
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [isPicking, setIsPicking] = useState(false);
-  const [isCreatingExercise, setIsCreatingExercise] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
 
   const catalogExercises = catalog.status === 'success' ? catalog.exercises : [];
@@ -102,7 +100,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
 
   function exerciseLabel(exerciseId: string): string {
     const exercise = exercisesById.get(exerciseId);
-    return exercise ? formatExerciseName(exercise.name, t) : exerciseId;
+    return exercise ? formatExerciseLabel(exercise.id, exercise.name, t) : exerciseId;
   }
 
   function showError(error: EditorError) {
@@ -117,13 +115,6 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
     const draft = { ...newExerciseDraft(exercise), id: createId() };
     setExercises((current) => [...current, draft]);
     setExpandedId(draft.id);
-  }
-
-  /** A new exercise of yours goes straight into the routine. */
-  async function handleExerciseCreated(exercise: Exercise) {
-    setIsCreatingExercise(false);
-    await catalog.reload();
-    addExercise(exercise);
   }
 
   /** Puts the edited copy of an exercise in place of the old one. */
@@ -184,7 +175,6 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
             <ExerciseBrowser
               exercises={catalogExercises}
               showSearch
-              onCreateExercise={() => setIsCreatingExercise(true)}
               onPressExercise={addExercise}
               getAccessibilityLabel={(exercise, exerciseName) =>
                 addLabel(exerciseName, addedCounts.get(exercise.id) ?? 0, t)
@@ -194,12 +184,6 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
               )}
             />
           )}
-          <ExerciseFormModal
-            visible={isCreatingExercise}
-            existing={catalogExercises}
-            onClose={() => setIsCreatingExercise(false)}
-            onSaved={(exercise) => void handleExerciseCreated(exercise)}
-          />
         </SafeAreaView>
       </ThemedView>
     );
@@ -263,7 +247,7 @@ export function RoutineEditor({ routine }: RoutineEditorProps) {
                     <ThemedText type="smallBold" themeColor="textSecondary" style={styles.index}>
                       {index + 1}
                     </ThemedText>
-                    <ExerciseThumbnail />
+                    <ExerciseThumbnail exerciseId={draft.exerciseId} />
                     <View style={styles.exerciseTexts}>
                       <ThemedText type="smallBold" numberOfLines={1}>
                         {label}

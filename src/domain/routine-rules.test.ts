@@ -272,6 +272,7 @@ describe('cardio (duration) exercises', () => {
     name: { kind: 'catalog' as const, translationKey: 'exercises.inclineTreadmillWalk' },
     primaryMuscleGroup: 'cardio' as const,
     tracking: 'duration' as const,
+    equipment: null,
     archivedAt: null,
   };
 

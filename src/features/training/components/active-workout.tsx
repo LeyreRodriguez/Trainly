@@ -30,7 +30,7 @@ import { formatDuration } from '@/lib/format/duration';
 import { KeyboardDoneBar } from '@/components/ui/keyboard-done-bar';
 import { Stepper } from '@/components/ui/stepper';
 import { maxSessionRestSeconds } from '@/domain/session-editing';
-import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { formatExerciseLabel, formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import type { EditWorkoutError, LogSetError } from '../hooks/use-workout-session';
 import { exerciseCompletion, firstUnfinishedIndex, nextUnfinishedIndex } from '../workout-progress';
@@ -285,7 +285,11 @@ export function ActiveWorkout({
           <Button
             variant="outline"
             label={t('train.nextExercise', {
-              name: formatExerciseName(session.exercises[next].exerciseName, t),
+              name: formatExerciseLabel(
+                session.exercises[next].exerciseId,
+                session.exercises[next].exerciseName,
+                t,
+              ),
             })}
             icon={<Icon name={Icons.chevronRight} size={18} color="accent" />}
             onPress={() => select(next)}

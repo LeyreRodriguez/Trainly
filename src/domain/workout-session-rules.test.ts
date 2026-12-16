@@ -23,6 +23,7 @@ const squat: Exercise = {
   name: { kind: 'catalog', translationKey: 'exercises.squat' },
   primaryMuscleGroup: 'quads',
   tracking: 'weightReps',
+  equipment: null,
   archivedAt: null,
 };
 

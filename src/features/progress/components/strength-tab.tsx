@@ -12,7 +12,7 @@ import { Spacing } from '@/constants/theme';
 import { type CompletedSession, exerciseProgress, trainedExercises } from '@/domain/progress';
 import { formatVolume } from '@/lib/format/volume';
 import { formatWeight } from '@/lib/format/weight';
-import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { formatExerciseLabel } from '@/lib/i18n/exercise-name';
 
 import { formatShortDate } from '../format';
 import { useWeightUnit } from '@/features/profile/profile-context';
@@ -39,7 +39,7 @@ export function StrengthTab({ sessions }: StrengthTabProps) {
 
   // The most recently trained exercise until the user picks another one.
   const selected = exercises.find((exercise) => exercise.exerciseId === selectedId) ?? exercises[0];
-  const name = formatExerciseName(selected.exerciseName, t);
+  const name = formatExerciseLabel(selected.exerciseId, selected.exerciseName, t);
   const progress = exerciseProgress(sessions, selected.exerciseId);
   const weight = (value: number) => formatWeight(value, i18n.language, unit);
   const lastPoint = progress.points[progress.points.length - 1];
@@ -53,7 +53,7 @@ export function StrengthTab({ sessions }: StrengthTabProps) {
         {exercises.map((exercise) => (
           <Chip
             key={exercise.exerciseId}
-            label={formatExerciseName(exercise.exerciseName, t)}
+            label={formatExerciseLabel(exercise.exerciseId, exercise.exerciseName, t)}
             selected={exercise.exerciseId === selected.exerciseId}
             onPress={() => setSelectedId(exercise.exerciseId)}
           />

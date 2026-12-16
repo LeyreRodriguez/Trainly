@@ -1,5 +1,7 @@
 import type { SQLiteDatabase } from 'expo-sqlite';
 
+import { catalogEquipment } from '@/domain/catalog-equipment';
+
 const initialSchema = `
 CREATE TABLE exercises (
   id TEXT PRIMARY KEY NOT NULL,
@@ -368,6 +370,37 @@ CREATE TABLE recurring_workout_skips (
 );
 `;
 
+/**
+ * A technique GIF per exercise (catalog or your own), as a link you paste. Its own table so
+ * catalog exercises can have one too, and so it travels in backups.
+ */
+const exerciseMediaSchema = `
+CREATE TABLE exercise_media (
+  id TEXT PRIMARY KEY NOT NULL,
+  exercise_id TEXT NOT NULL UNIQUE REFERENCES exercises (id) ON DELETE CASCADE,
+  gif_url TEXT NOT NULL CHECK (gif_url LIKE 'https://%' AND length(gif_url) <= 2048),
+  updated_at TEXT NOT NULL
+);
+`;
+
+/**
+ * What each exercise is done with ("material"). Your own exercises from before keep it empty.
+ * Catalog exercises get the usual gym version (e.g. lunges with dumbbells).
+ */
+function catalogEquipmentUpdates(): string {
+  return Object.entries(catalogEquipment)
+    .map(([id, equipment]) => `UPDATE exercises SET equipment = '${equipment}' WHERE id = '${id}';`)
+    .join('\n');
+}
+
+const exerciseEquipmentSchema = `
+ALTER TABLE exercises ADD COLUMN equipment TEXT CHECK (
+  equipment IS NULL OR equipment IN ('barbell', 'dumbbell', 'machine', 'cable', 'smith', 'kettlebell', 'bodyweight', 'band', 'cardioMachine', 'other')
+);
+
+${catalogEquipmentUpdates()}
+`;
+
 export const migrations: readonly string[] = [
   initialSchema,
   exerciseCatalogSeed,
@@ -378,6 +411,8 @@ export const migrations: readonly string[] = [
   durationTrackingSchema,
   profileSchema,
   recurringWorkoutsSchema,
+  exerciseMediaSchema,
+  exerciseEquipmentSchema,
 ];
 
 export async function migrateDatabase(db: SQLiteDatabase): Promise<void> {

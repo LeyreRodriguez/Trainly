@@ -4,10 +4,8 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
 import { ThemedView } from '@/components/themed-view';
-import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { Icon, Icons, type IconName } from '@/components/ui/icon';
-import { IconBadge } from '@/components/ui/icon-badge';
 import { ScreenHeader } from '@/components/ui/screen-header';
 import { Spacing } from '@/constants/theme';
 import type { Exercise } from '@/domain/exercise';
@@ -25,12 +23,10 @@ type ExerciseDetailModalProps = {
   /** The exercise shown; null when closed. */
   exercise: Exercise | null;
   onClose: () => void;
-  /** Only for your own exercises. */
-  onEdit: (exercise: Exercise) => void;
 };
 
 /** An exercise from the library: technique video slot, what it works and your records. */
-export function ExerciseDetailModal({ exercise, onClose, onEdit }: ExerciseDetailModalProps) {
+export function ExerciseDetailModal({ exercise, onClose }: ExerciseDetailModalProps) {
   const { t } = useTranslation();
   return (
     <Modal visible={exercise !== null} animationType="slide" onRequestClose={onClose}>
@@ -40,14 +36,14 @@ export function ExerciseDetailModal({ exercise, onClose, onEdit }: ExerciseDetai
             title={exercise ? formatExerciseName(exercise.name, t) : ''}
             onBack={onClose}
           />
-          {exercise && <ExerciseDetail exercise={exercise} onEdit={() => onEdit(exercise)} />}
+          {exercise && <ExerciseDetail exercise={exercise} />}
         </SafeAreaView>
       </ThemedView>
     </Modal>
   );
 }
 
-function ExerciseDetail({ exercise, onEdit }: { exercise: Exercise; onEdit: () => void }) {
+function ExerciseDetail({ exercise }: { exercise: Exercise }) {
   const { t, i18n } = useTranslation();
   const theme = useTheme();
   const unit = useWeightUnit();
@@ -80,12 +76,14 @@ function ExerciseDetail({ exercise, onEdit }: { exercise: Exercise; onEdit: () =
         </Card>
       );
     }
+    const divider = (
+      <View style={[styles.divider, { backgroundColor: theme.backgroundSelected }]} />
+    );
     return (
       <Card style={styles.records}>
         {isCardio ? (
           record.longestMinutes && (
-            <RecordRow
-              icon={Icons.trophy}
+            <RecordStat
               label={t('exerciseDetail.longest')}
               value={t('progress.minutesValue', { count: record.longestMinutes.value })}
               date={date(record.longestMinutes.date)}
@@ -94,19 +92,16 @@ function ExerciseDetail({ exercise, onEdit }: { exercise: Exercise; onEdit: () =
         ) : (
           <>
             {record.heaviest && (
-              <RecordRow
-                icon={Icons.trophy}
+              <RecordStat
                 label={t('exerciseDetail.heaviest')}
-                value={t('progress.setSummary', {
-                  weight: weight(record.heaviest.value),
-                  reps: record.heaviest.reps,
-                })}
+                value={weight(record.heaviest.value)}
+                detail={t('exerciseDetail.reps', { count: record.heaviest.reps })}
                 date={date(record.heaviest.date)}
               />
             )}
+            {record.heaviest && record.bestOneRepMax && divider}
             {record.bestOneRepMax && (
-              <RecordRow
-                icon={Icons.flame}
+              <RecordStat
                 label={t('exerciseDetail.bestOneRepMax')}
                 value={weight(record.bestOneRepMax.value)}
                 date={date(record.bestOneRepMax.date)}
@@ -115,12 +110,16 @@ function ExerciseDetail({ exercise, onEdit }: { exercise: Exercise; onEdit: () =
           </>
         )}
         {record.lastTrainedAt && (
-          <RecordRow
-            icon={Icons.calendar}
-            label={t('exerciseDetail.timesDone', { count: record.sessions })}
-            value={t('exerciseDetail.lastTime')}
-            date={date(record.lastTrainedAt)}
-          />
+          <>
+            {divider}
+            <View style={styles.footer}>
+              <Icon name={Icons.calendar} size={14} color="textSecondary" />
+              <ThemedText type="small" themeColor="textSecondary" style={styles.footerText}>
+                {t('exerciseDetail.timesDone', { count: record.sessions })} ·{' '}
+                {t('exerciseDetail.lastTimeOn', { date: date(record.lastTrainedAt) })}
+              </ThemedText>
+            </View>
+          </>
         )}
       </Card>
     );
@@ -128,10 +127,19 @@ function ExerciseDetail({ exercise, onEdit }: { exercise: Exercise; onEdit: () =
 
   return (
     <ScrollView contentContainerStyle={styles.content}>
-      <ExerciseMedia exerciseName={name} />
+      <ExerciseMedia exerciseId={exercise.id} exerciseName={name} />
 
       <View style={styles.facts}>
-        <Fact icon={Icons.dumbbell} text={t(`muscleGroups.${exercise.primaryMuscleGroup}`)} />
+        <Fact icon={Icons.person} text={t(`muscleGroups.${exercise.primaryMuscleGroup}`)} />
+        {exercise.equipment && (
+          <Fact
+            icon={Icons.dumbbell}
+            text={t(`equipment.${exercise.equipment}`)}
+            accessibilityLabel={t('exerciseDetail.equipmentLabel', {
+              equipment: t(`equipment.${exercise.equipment}`),
+            })}
+          />
+        )}
         <Fact
           icon={isCardio ? Icons.timer : Icons.chart}
           text={t(`customExercise.trackingOptions.${exercise.tracking}`)}
@@ -139,58 +147,76 @@ function ExerciseDetail({ exercise, onEdit }: { exercise: Exercise; onEdit: () =
         {isCustom && <Fact icon={Icons.pencil} text={t('customExercise.ownTag')} />}
       </View>
 
-      <ThemedText type="smallBold" accessibilityRole="header">
-        {t('exerciseDetail.records')}
-      </ThemedText>
+      <View style={styles.recordsHeader}>
+        <Icon name={Icons.trophy} size={16} color="accent" />
+        <ThemedText type="smallBold" accessibilityRole="header">
+          {t('exerciseDetail.records')}
+        </ThemedText>
+      </View>
       {renderRecords()}
       {!isCardio && (
         <ThemedText type="small" themeColor="textSecondary">
           {t('exerciseDetail.recordsHint')}
         </ThemedText>
       )}
-
-      {isCustom && (
-        <Button
-          variant="outline"
-          label={t('customExercise.editNamed', { name })}
-          icon={<Icon name={Icons.pencil} size={16} color="accent" />}
-          onPress={onEdit}
-        />
-      )}
     </ScrollView>
   );
 }
 
-function Fact({ icon, text }: { icon: IconName; text: string }) {
+function Fact({
+  icon,
+  text,
+  accessibilityLabel,
+}: {
+  icon: IconName;
+  text: string;
+  accessibilityLabel?: string;
+}) {
   return (
-    <View style={styles.fact}>
+    <View style={styles.fact} accessible accessibilityLabel={accessibilityLabel ?? text}>
       <Icon name={icon} size={16} color="accent" />
       <ThemedText type="small">{text}</ThemedText>
     </View>
   );
 }
 
-function RecordRow({
-  icon,
+/** One record: the amount is the hero, with what it's about above and when below. */
+function RecordStat({
   label,
   value,
+  detail,
   date,
 }: {
-  icon: IconName;
   label: string;
   value: string;
+  /** Next to the value, e.g. "× 3 reps". */
+  detail?: string;
   date: string;
 }) {
+  const { t } = useTranslation();
   return (
-    <View accessible accessibilityLabel={`${label}: ${value}, ${date}`} style={styles.recordRow}>
-      <IconBadge name={icon} size={40} />
-      <View style={styles.recordTexts}>
-        <ThemedText type="small" themeColor="textSecondary">
-          {label}
+    <View
+      accessible
+      accessibilityLabel={[
+        label,
+        detail ? `${value} ${detail}` : value,
+        t('exerciseDetail.onDate', { date }),
+      ].join(', ')}
+      style={styles.stat}>
+      <ThemedText type="small" themeColor="textSecondary">
+        {label}
+      </ThemedText>
+      <View style={styles.statValueRow}>
+        <ThemedText style={styles.statValue} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
         </ThemedText>
-        <ThemedText type="smallBold">{value}</ThemedText>
+        {detail && (
+          <ThemedText type="smallBold" themeColor="textSecondary" numberOfLines={1}>
+            {detail}
+          </ThemedText>
+        )}
       </View>
-      <ThemedText type="small" themeColor="textSecondary" style={styles.recordDate}>
+      <ThemedText type="small" themeColor="textSecondary">
         {date}
       </ThemedText>
     </View>
@@ -203,8 +229,12 @@ const styles = StyleSheet.create({
   content: { gap: Spacing.three, paddingBottom: Spacing.five },
   facts: { flexDirection: 'row', flexWrap: 'wrap', gap: Spacing.three },
   fact: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
+  recordsHeader: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one },
   records: { gap: Spacing.three },
-  recordRow: { flexDirection: 'row', alignItems: 'center', gap: Spacing.three },
-  recordTexts: { flex: 1, gap: 2 },
-  recordDate: { textAlign: 'right', flexShrink: 1 },
+  stat: { gap: 2 },
+  statValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: Spacing.two },
+  statValue: { fontSize: 34, lineHeight: 40, fontWeight: '700', flexShrink: 1 },
+  divider: { height: StyleSheet.hairlineWidth },
+  footerText: { flexShrink: 1 },
+  footer: { flexDirection: 'row', alignItems: 'center', gap: Spacing.one, flexWrap: 'wrap' },
 });

@@ -18,7 +18,7 @@ import { useTabBarInset } from '@/hooks/use-tab-bar-inset';
 import { useTheme } from '@/hooks/use-theme';
 import { formatVolume } from '@/lib/format/volume';
 import { formatWeight } from '@/lib/format/weight';
-import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { formatExerciseEquipment, formatExerciseName } from '@/lib/i18n/exercise-name';
 
 import { formatLongDate, formatTrainedTime } from '../format';
 import { useSessionDetail } from '../hooks/use-session-detail';
@@ -116,9 +116,18 @@ function ExerciseCard({ exercise }: { exercise: SessionExercise }) {
       : '';
   }
 
+  const equipment = formatExerciseEquipment(exercise.exerciseId, t);
+
   return (
     <Card style={styles.card}>
-      <ThemedText type="smallBold">{formatExerciseName(exercise.exerciseName, t)}</ThemedText>
+      <View>
+        <ThemedText type="smallBold">{formatExerciseName(exercise.exerciseName, t)}</ThemedText>
+        {equipment && (
+          <ThemedText type="small" themeColor="textSecondary">
+            {equipment}
+          </ThemedText>
+        )}
+      </View>
       {exercise.notes !== null && <ExerciseNotes notes={exercise.notes} isCollapsed={false} />}
       {logged.length === 0 ? (
         <ThemedText type="small" themeColor="textSecondary">

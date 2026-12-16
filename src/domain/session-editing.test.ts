@@ -146,6 +146,7 @@ describe('addSessionExercise', () => {
     name: { kind: 'catalog', translationKey: 'exercises.deadlift' },
     primaryMuscleGroup: 'hamstrings',
     tracking: 'weightReps',
+    equipment: null,
     archivedAt: null,
   };
 
@@ -209,6 +210,7 @@ describe("cardio exercises in today's workout", () => {
     name: { kind: 'catalog', translationKey: 'exercises.stationaryBike' },
     primaryMuscleGroup: 'cardio',
     tracking: 'duration',
+    equipment: null,
     archivedAt: null,
   };
 

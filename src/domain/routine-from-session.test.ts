@@ -46,6 +46,7 @@ function catalogExercise(id: string): Exercise {
     name: { kind: 'catalog', translationKey: `exercises.${id}` },
     primaryMuscleGroup: 'quads',
     tracking: 'weightReps',
+    equipment: null,
     archivedAt: null,
   };
 }

@@ -15,7 +15,7 @@ import {
   trainedCardioExercises,
   weeklyCardioMinutes,
 } from '@/domain/progress';
-import { formatExerciseName } from '@/lib/i18n/exercise-name';
+import { formatExerciseLabel } from '@/lib/i18n/exercise-name';
 
 import { formatShortDate } from '../format';
 
@@ -41,7 +41,7 @@ export function CardioTab({ sessions, now }: CardioTabProps) {
   const thisWeek = weeks[weeks.length - 1].minutes;
   const minutes = (value: number) => t('progress.minutesValue', { count: Math.round(value) });
   const selected = exercises.find((exercise) => exercise.exerciseId === selectedId) ?? exercises[0];
-  const name = formatExerciseName(selected.exerciseName, t);
+  const name = formatExerciseLabel(selected.exerciseId, selected.exerciseName, t);
   const progress = cardioProgress(sessions, selected.exerciseId);
 
   return (
@@ -73,7 +73,7 @@ export function CardioTab({ sessions, now }: CardioTabProps) {
         {exercises.map((exercise) => (
           <Chip
             key={exercise.exerciseId}
-            label={formatExerciseName(exercise.exerciseName, t)}
+            label={formatExerciseLabel(exercise.exerciseId, exercise.exerciseName, t)}
             selected={exercise.exerciseId === selected.exerciseId}
             onPress={() => setSelectedId(exercise.exerciseId)}
           />

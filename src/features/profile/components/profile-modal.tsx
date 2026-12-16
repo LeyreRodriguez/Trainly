@@ -2,7 +2,7 @@ import Constants from 'expo-constants';
 import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Alert, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
+import { Alert, Linking, Modal, ScrollView, StyleSheet, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { ThemedText } from '@/components/themed-text';
@@ -344,6 +344,8 @@ function SettingsPage({
   );
 }
 
+const artLicenceUrl = 'https://creativecommons.org/licenses/by-sa/4.0/';
+
 function HelpPage() {
   const { t } = useTranslation();
   const version = Constants.expoConfig?.version ?? '–';
@@ -365,6 +367,17 @@ function HelpPage() {
       </ThemedText>
       <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
         {t('profile.version', { version })}
+      </ThemedText>
+      <ThemedText type="small" themeColor="textSecondary" style={styles.centered}>
+        {t('profile.artCredit')}
+      </ThemedText>
+      <ThemedText
+        type="small"
+        themeColor="accent"
+        accessibilityRole="link"
+        onPress={() => void Linking.openURL(artLicenceUrl)}
+        style={styles.centered}>
+        {t('profile.artCreditLink')}
       </ThemedText>
     </>
   );
